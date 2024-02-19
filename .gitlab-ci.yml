@@ -19,16 +19,7 @@ stages:          # List of stages for jobs, and their order of execution
 
 include:
   - template: Jobs/Container-Scanning.gitlab-ci.yml
-
-container_scanning:
-  variables:
-    CS_DEFAULT_BRANCH_IMAGE: $CI_REGISTRY_IMAGE:$CI_COMMIT_SHA
-  before_script:
-    - export CS_IMAGE="$CI_COMMIT_BRANCH:$CI_COMMIT_SHA"
-    - |
-      if [ "$CI_COMMIT_TAG" ]; then
-        export CS_IMAGE="${CI_REGISTRY_IMAGE}:${CI_COMMIT_TAG}"
-      fi
+  - template: AWS/Deploy-ECS.gitlab-ci.yml
 
 unit-test:job-1:   # This job runs in the test stage.
   stage: test    # It only starts when the job in the build stage completes successfully.
@@ -56,57 +47,3 @@ lint-test-job:   # This job also runs in the test stage.
   script:
     - echo "Linting code... This will take about 10 seconds."
     - echo "No lint issues found."
-
-build:
-  stage: build
-  image:
-    name: gcr.io/kaniko-project/executor:v1.9.0-debug
-    entrypoint: [""]
-  script:
-    - /kaniko/executor
-      --context "${CI_PROJECT_DIR}"
-      --dockerfile "${CI_PROJECT_DIR}/Dockerfile"
-      --destination "${CI_REGISTRY_IMAGE}:${CI_COMMIT_SHA}"
-  rules:
-    - if: $CI_COMMIT_TAG
-      when: never    
-
-deploy staging:
-  stage: deploy
-#  needs: []
-  script:
-    - echo "Deploy to a staging environment"
-  rules:
-    - if: '$CI_COMMIT_REF_NAME == $CI_DEFAULT_BRANCH'
-      when: always
-    - when: never
-  environment:
-    name: staging
-
-build release:
-  stage: build
-  image:
-    name: gcr.io/kaniko-project/executor:v1.14.0-debug
-    entrypoint: [""]
-  script:
-    - /kaniko/executor
-      --context "${CI_PROJECT_DIR}"
-      --dockerfile "${CI_PROJECT_DIR}/Dockerfile"
-      --destination "$CI_COMMIT_BRANCH:$CI_COMMIT_SHA"
-  rules:
-    - if: $CI_COMMIT_TAG
-
-deploy release:
-  stage: deploy
-  needs: ["build release"]
-  script:
-    - echo "Deploy to a production environment"
-    - echo "Deploying to Kubernetes..."
-    # Add your Kubernetes deployment script here
-  rules:
-    - if: $CI_COMMIT_TAG
-      when: manual
-  environment:
-    name: production
-
-
