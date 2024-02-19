@@ -6,4 +6,4 @@ def fuzz(buf):
 
 
 if __name__ == '__main__':
-    fuzz("meow")
+    fuzz("meow meow")
