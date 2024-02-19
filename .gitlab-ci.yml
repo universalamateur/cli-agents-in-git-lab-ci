@@ -1,5 +1,5 @@
 # Ci Yaml for seamless-devsecops-cloud-app
-image: bash:5.2.26-alpine3.19 # Default image for all jobs lightwieght
+#image: bash:5.2.26-alpine3.19 # Default image for all jobs lightwieght
 
 variables:
   DEPLOY_ENVIRONMENT:
@@ -15,7 +15,11 @@ variables:
 stages:          # List of stages for jobs, and their order of execution
   - build
   - test
+  - review
+  - dast
   - deploy
+  - production
+  - cleanup
 
 include:
   - template: Jobs/Container-Scanning.gitlab-ci.yml
