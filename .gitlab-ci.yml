@@ -5,3 +5,5 @@ variables:
   DAST_DISABLED: "true"
   TEST_DISABLED: "disable"
   SECURE_LOG_LEVEL: "debug"
+  STAGING_ENABLED: "true"
+  CODE_QUALITY_DISABLED: "True"
