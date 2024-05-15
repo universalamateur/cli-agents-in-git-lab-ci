@@ -13,5 +13,13 @@ Show a GitLab CI/CD configuration for building the Python project
 ```
 
 ```
+Please show a CI/CD configuration. Include the SAST template.
+```
+
+```
 In the above example, please use the alpine based python image with version 3.10 image
+```
+
+```
+Explain how to open a new terminal in VS Code
 ```
