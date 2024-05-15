@@ -78,7 +78,7 @@ deploy-prod:
   environment: production
 
 xray:
-  stage: build
+  stage: '🛠 build'
   image: registry.gitlab.com/gitlab-org/code-creation/repository-x-ray:latest
   allow_failure: true
   rules:
