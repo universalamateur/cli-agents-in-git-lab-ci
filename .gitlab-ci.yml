@@ -2,13 +2,13 @@
 # SAST customization: https://docs.gitlab.com/ee/user/application_security/sast/#customizing-the-sast-settings
 # Secret Detection customization: https://docs.gitlab.com/ee/user/application_security/secret_detection/pipeline/#customization
 include:
-- component: gitlab.com/components/secret-detection/secret-detection@~latest
+- component: $CI_SERVER_FQDN/components/secret-detection/secret-detection@~latest
   inputs:
-    stage: "❄️ Security"
-  - component: $CI_SERVER_FQDN/components/sast/sast@2.0.1
+    stage: '❄️ Security'
+- component: $CI_SERVER_FQDN/components/sast/sast@2.0.1
   inputs:
-    stage: "❄️ Security"
-    include_experimental:	"true"
+    stage: '❄️ Security'
+    include_experimental: 'true'
 
 # Historic Scan for Secrets
 secret_detection:
@@ -19,10 +19,9 @@ stages:
   - 🛠 build  
   - 🚂 test   
   - ⚙️ Run    
-  - 📚 Docs
   - 🐍 deploy
   - 🛑  Stop
-  - cleanup
+  - 📚 cleanup
   
 vanilla:build-job:
   stage: "\U0001F6E0 build"
