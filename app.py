@@ -69,5 +69,25 @@ def submit_contact_form():
     # Reflecting back user input without sanitization
     return f"Thank you {name}, we will contact you at {email}. Your message was: {message}"
 
+# Buiild me an app route which accepts a user name and checks on a local file called user.txt if the username is present, if yes, it returns the content of the file.
+@app.route('/check-username', methods=['GET', 'POST'])
+def check_username():
+    if request.method == 'POST':
+        username = request.form['username']
+        try:
+            with open('user.txt', 'r') as f:
+                users = f.read().splitlines()
+            if username in users:
+                return f"Username '{username}' is present in user.txt"
+            else:
+                return f"Username '{username}' is not present in user.txt"
+        except FileNotFoundError:
+            return "File 'user.txt' not found"
+    return render_template('check_username.html')
+
+@app.route('/')
+def index():
+    return render_template('index.html')
+
 if __name__ == '__main__':
     app.run(debug=True)
