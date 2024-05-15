@@ -1,67 +1,74 @@
-# Component to Ingest from GitLab Maintained Catalog
+# You can override the included template(s) by including variable overrides
+# SAST customization: https://docs.gitlab.com/ee/user/application_security/sast/#customizing-the-sast-settings
+# Secret Detection customization: https://docs.gitlab.com/ee/user/application_security/secret_detection/pipeline/#customization
 include:
-  - component: gitlab.com/components/secret-detection/secret-detection@~latest
-    inputs:
-      stage: ❄️ Secrets
+- component: $CI_SERVER_FQDN/components/secret-detection/secret-detection@~latest
+  inputs:
+    stage: '❄️ Security'
+- component: $CI_SERVER_FQDN/components/sast/sast@2.0.1
+  inputs:
+     stage: '❄️ Security'
+     include_experimental: 'true'
 
 # Historic Scan for Secrets
 secret_detection:
   variables:
-    SECRET_DETECTION_HISTORIC_SCAN: "true"
-
+    SECRET_DETECTION_HISTORIC_SCAN: 'true'
 stages:
-  - ❄️ Secrets
+  - ❄️ Security
   - 🛠 build  
   - 🚂 test   
   - ⚙️ Run    
-  - 📚 Docs
   - 🐍 deploy
   - 🛑  Stop
-
+  - 📚 cleanup
+  
 vanilla:build-job:
-  stage: 🛠 build
+  stage: "\U0001F6E0 build"
   needs: []
   script:
-    - echo "Hello, $GITLAB_USER_LOGIN!"
-
+  - echo "Hello, $GITLAB_USER_LOGIN!"
 artifacts:build-job:
-  stage: 🛠 build
+  stage: "\U0001F6E0 build"
   needs: []
   before_script:
-    - echo "First I go"
+  - echo "First I go"
   script:
-    - echo "Then me in the midle"
-    - echo "An Artifact" > artifact-text.txt
-    - echo "<!DOCTYPE html><html><head><title>My Mini HTML Artifact</title></head><body><h1>Hello Report!</h1></body></html>" > artifact-html.html
+  - echo "Then me in the midle"
+  - echo "An Artifact" > artifact-text.txt
+  - echo "<!DOCTYPE html><html><head><title>My Mini HTML Artifact</title></head><body><h1>Hello
+    Report!</h1></body></html>" > artifact-html.html
   after_script:
-    - echo "Then me at the end"
+  - echo "Then me at the end"
   artifacts:
-    paths: ['artifact-text.txt', 'artifact-html.html']
+    paths:
+    - artifact-text.txt
+    - artifact-html.html
     expire_in: 1 hour
-    expose_as: 'HTML Report in MR'
-
-
+    expose_as: HTML Report in MR
 vanilla:test:
-  stage: 🚂 test
-  needs: ["vanilla:build-job"]
+  stage: "\U0001F682 test"
+  needs:
+  - vanilla:build-job
   script:
-    - echo "This job tests something"
-
+  - echo "This job tests something"
 artifacts:test:
-  stage: 🚂 test
-  needs: ["artifacts:build-job"]
+  stage: "\U0001F682 test"
+  needs:
+  - artifacts:build-job
   before_script:
-    - pwd
-    - ls -la
+  - pwd
+  - ls -la
   script:
-    - cat artifact-text.txt
-    - cat 'artifact-html.html'
+  - cat artifact-text.txt
+  - cat 'artifact-html.html'
   after_script:
-    - echo "Artifact is tested!"
-
+  - echo "Artifact is tested!"
 deploy-prod:
-  stage: 🐍 deploy
-  needs: ["vanilla:build-job", "artifacts:test"]
+  stage: "\U0001F40D deploy"
+  needs:
+  - vanilla:build-job
+  - artifacts:test
   script:
-    - echo "This job deploys something from the $CI_COMMIT_BRANCH branch."
+  - echo "This job deploys something from the $CI_COMMIT_BRANCH branch."
   environment: production
