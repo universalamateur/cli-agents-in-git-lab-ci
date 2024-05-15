@@ -67,7 +67,9 @@ def submit_contact_form():
     # For now, just print it to the console
     print(f"Name: {name}, Email: {email}, Message: {message}")
     # Redirect to a new page or back to the contact page with a success message
-    return redirect(url_for('contact'))
+    @app.route('/submit-contact-form', methods=['POST'])
+    # Reflecting back user input without sanitization
+    return f"Thank you {name}, we will contact you at {email}. Your message was: {message}"
 
 if __name__ == '__main__':
     app.run(debug=True)
