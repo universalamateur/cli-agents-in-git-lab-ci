@@ -66,8 +66,6 @@ def submit_contact_form():
     # Process the form data (e.g., save it to a database or send an email)
     # For now, just print it to the console
     print(f"Name: {name}, Email: {email}, Message: {message}")
-    # Redirect to a new page or back to the contact page with a success message
-    @app.route('/submit-contact-form', methods=['POST'])
     # Reflecting back user input without sanitization
     return f"Thank you {name}, we will contact you at {email}. Your message was: {message}"
 
