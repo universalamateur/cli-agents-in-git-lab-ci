@@ -1,9 +1,67 @@
+# Component to Ingest from GitLab Maintained Catalog
 include:
-- template: Auto-DevOps.gitlab-ci.yml
+  - component: gitlab.com/components/secret-detection/secret-detection@~latest
+    inputs:
+      stage: ❄️ Secrets
 
-variables:
-  DAST_DISABLED: "true"
-  TEST_DISABLED: "disable"
-  SECURE_LOG_LEVEL: "debug"
-  STAGING_ENABLED: "true"
-  CODE_QUALITY_DISABLED: "True"
+# Historic Scan for Secrets
+secret_detection:
+  variables:
+    SECRET_DETECTION_HISTORIC_SCAN: "true"
+
+stages:
+  - ❄️ Secrets
+  - 🛠 build  
+  - 🚂 test   
+  - ⚙️ Run    
+  - 📚 Docs
+  - 🐍 deploy
+  - 🛑  Stop
+
+vanilla:build-job:
+  stage: 🛠 build
+  needs: []
+  script:
+    - echo "Hello, $GITLAB_USER_LOGIN!"
+
+artifacts:build-job:
+  stage: 🛠 build
+  needs: []
+  before_script:
+    - echo "First I go"
+  script:
+    - echo "Then me in the midle"
+    - echo "An Artifact" > artifact-text.txt
+    - echo "<!DOCTYPE html><html><head><title>My Mini HTML Artifact</title></head><body><h1>Hello Report!</h1></body></html>" > artifact-html.html
+  after_script:
+    - echo "Then me at the end"
+  artifacts:
+    paths: ['artifact-text.txt', 'artifact-html.html']
+    expire_in: 1 hour
+    expose_as: 'HTML Report in MR'
+
+
+vanilla:test:
+  stage: 🚂 test
+  needs: ["vanilla:build-job"]
+  script:
+    - echo "This job tests something"
+
+artifacts:test:
+  stage: 🚂 test
+  needs: ["artifacts:build-job"]
+  before_script:
+    - pwd
+    - ls -la
+  script:
+    - cat artifact-text.txt
+    - cat 'artifact-html.html'
+  after_script:
+    - echo "Artifact is tested!"
+
+deploy-prod:
+  stage: 🐍 deploy
+  needs: ["vanilla:build-job", "artifacts:test"]
+  script:
+    - echo "This job deploys something from the $CI_COMMIT_BRANCH branch."
+  environment: production
