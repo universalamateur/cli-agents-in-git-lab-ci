@@ -28,6 +28,7 @@ vanilla:build-job:
   needs: []
   script:
   - echo "Hello, $GITLAB_USER_LOGIN!"
+
 artifacts:build-job:
   stage: "\U0001F6E0 build"
   needs: []
@@ -46,12 +47,14 @@ artifacts:build-job:
     - artifact-html.html
     expire_in: 1 hour
     expose_as: HTML Report in MR
+
 vanilla:test:
   stage: "\U0001F682 test"
   needs:
   - vanilla:build-job
   script:
   - echo "This job tests something"
+
 artifacts:test:
   stage: "\U0001F682 test"
   needs:
@@ -64,6 +67,7 @@ artifacts:test:
   - cat 'artifact-html.html'
   after_script:
   - echo "Artifact is tested!"
+
 deploy-prod:
   stage: "\U0001F40D deploy"
   needs:
@@ -72,3 +76,17 @@ deploy-prod:
   script:
   - echo "This job deploys something from the $CI_COMMIT_BRANCH branch."
   environment: production
+
+xray:
+  stage: build
+  image: registry.gitlab.com/gitlab-org/code-creation/repository-x-ray:latest
+  allow_failure: true
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+  variables:
+    OUTPUT_DIR: reports
+  script:
+    - x-ray-scan -p "$CI_PROJECT_DIR" -o "$OUTPUT_DIR"
+  artifacts:
+    reports:
+      repository_xray: "$OUTPUT_DIR/*/*.json"
