@@ -10,6 +10,10 @@ include:
      stage: '❄️ Security'
      include_experimental: 'true'
 
+#Global variables
+variables:
+  SECURE_LOG_LEVEL: debug
+
 # Historic Scan for Secrets
 secret_detection:
   variables:
