@@ -1,3 +1,6 @@
+#Default Image
+image: bash:5.2.26-alpine3.19
+
 # You can override the included template(s) by including variable overrides
 # SAST customization: https://docs.gitlab.com/ee/user/application_security/sast/#customizing-the-sast-settings
 # Secret Detection customization: https://docs.gitlab.com/ee/user/application_security/secret_detection/pipeline/#customization
@@ -9,11 +12,18 @@ include:
   inputs:
      stage: '❄️ Security'
      include_experimental: 'true'
+- component: $CI_SERVER_FQDN/components/container-scanning/container-scanning@4.0.2
+  inputs:
+     stage: '❄️ Security'
+     cs_image: $CS_IMAGE
 - template: Jobs/Code-Quality.gitlab-ci.yml
 
 #Global variables
 variables:
   SECURE_LOG_LEVEL: debug
+  RUNNER_GENERATE_ARTIFACTS_METADATA: "true"
+  PIP_CACHE_DIR: "$CI_PROJECT_DIR/.cache/pip"
+  CS_IMAGE: "${CI_REGISTRY_IMAGE}:${CI_COMMIT_SHA}"
 
 # Historic Scan for Secrets
 secret_detection:
@@ -34,6 +44,18 @@ stages:
   - 🛑  Stop
   - 📚 cleanup
 
+#Building the image
+image:build:
+  stage: "\U0001F6E0 build"
+  needs: []
+  image:
+    name: gcr.io/kaniko-project/executor:v1.9.0-debug
+    entrypoint: [""]
+  script:
+    - /kaniko/executor
+      --context "${CI_PROJECT_DIR}"
+      --dockerfile "${CI_PROJECT_DIR}/Dockerfile"
+      --destination "${CI_REGISTRY_IMAGE}:${CI_COMMIT_SHA}"
 
 vanilla:build-job:
   stage: "\U0001F6E0 build"
