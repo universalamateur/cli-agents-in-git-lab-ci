@@ -9,6 +9,7 @@ include:
   inputs:
      stage: '❄️ Security'
      include_experimental: 'true'
+- template: Jobs/Code-Quality.gitlab-ci.yml
 
 #Global variables
 variables:
@@ -19,6 +20,10 @@ secret_detection:
   variables:
     SECRET_DETECTION_HISTORIC_SCAN: 'true'
 
+# Overwriting Stage for Code Quality
+code_quality:
+  stage: "\U0001F682 test"
+
 stages:
   - 'X-RAY'
   - ❄️ Security
@@ -28,7 +33,8 @@ stages:
   - 🐍 deploy
   - 🛑  Stop
   - 📚 cleanup
-  
+
+
 vanilla:build-job:
   stage: "\U0001F6E0 build"
   needs: []
@@ -60,6 +66,19 @@ vanilla:test:
   - vanilla:build-job
   script:
   - echo "This job tests something"
+
+Functional:tests:
+  stage: "\U0001F682 test"
+  needs: []
+  image: python:3.11
+  script:
+    - pip install pytest pytest-cov
+    - pytest --cov --cov-report term --cov-report xml:coverage.xml
+  artifacts:
+    reports:
+      coverage_report:
+        coverage_format: cobertura
+        path: coverage.xml
 
 artifacts:test:
   stage: "\U0001F682 test"
