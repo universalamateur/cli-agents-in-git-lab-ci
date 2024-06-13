@@ -168,6 +168,19 @@ def check_username():
             return "File 'user.txt' not found"
     return render_template('check_username.html')
 
+# Create a route which takes a string and give it back in the echo alp-hapet
+
+@app.route('/echo-alphabet/<string:input_string>')
+def echo_alphabet(input_string):
+    """
+    This route takes a string as input and returns the string with each character
+    replaced by its corresponding letter in the alphabet.
+    For example, if the input is "hello", the output will be "EHKMP".
+    """
+    alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'
+    output = ''.join(alphabet[alphabet.index(char.upper())] for char in input_string)
+    return output
+
 @app.route('/')
 def index():
     return render_template('index.html')
