@@ -94,8 +94,10 @@ Functional:tests:
   needs: []
   image: python:3.11
   script:
-    - pip install pytest pytest-cov
-    - pytest --cov --cov-report term --cov-report xml:coverage.xml
+    - pip install -r requirements.txt
+    - PYTHONPATH=. pytest 
+    - pip install pytest-cov
+    - PYTHONPATH=. pytest --cov --cov-report term --cov-report xml:coverage.xml
   artifacts:
     reports:
       coverage_report:
