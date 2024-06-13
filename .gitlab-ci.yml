@@ -15,7 +15,7 @@ include:
 - component: $CI_SERVER_FQDN/components/container-scanning/container-scanning@4.0.2
   inputs:
      stage: '❄️ Security'
-     cs_image: $CS_IMAGE
+     cs_image: $CS_IMAGE_NAME
 - template: Jobs/Code-Quality.gitlab-ci.yml
 
 #Global variables
@@ -23,7 +23,7 @@ variables:
   SECURE_LOG_LEVEL: debug
   RUNNER_GENERATE_ARTIFACTS_METADATA: "true"
   PIP_CACHE_DIR: "$CI_PROJECT_DIR/.cache/pip"
-  CS_IMAGE: "${CI_REGISTRY_IMAGE}:${CI_COMMIT_SHA}"
+  CS_IMAGE_NAME: "${CI_REGISTRY_IMAGE}:${CI_COMMIT_SHA}"
 
 # Historic Scan for Secrets
 secret_detection:
@@ -130,7 +130,7 @@ xray:
   allow_failure: true
   needs: []
   rules:
-    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_PIPELINE_SOURCE == "schedule"
   variables:
     OUTPUT_DIR: reports
   script:
