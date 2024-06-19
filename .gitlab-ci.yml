@@ -5,27 +5,21 @@ image: bash:5.2.26-alpine3.19
 # SAST customization: https://docs.gitlab.com/ee/user/application_security/sast/#customizing-the-sast-settings
 # Secret Detection customization: https://docs.gitlab.com/ee/user/application_security/secret_detection/pipeline/#customization
 include:
-- component: $CI_SERVER_FQDN/components/secret-detection/secret-detection@~latest
-  inputs:
-    stage: '❄️ Security'
-- component: $CI_SERVER_FQDN/components/sast/sast@2.0.1
-  inputs:
-     stage: '❄️ Security'
-     include_experimental: 'true'
-- component: $CI_SERVER_FQDN/components/container-scanning/container-scanning@4.0.2
-  inputs:
-     stage: '❄️ Security'
-     cs_image: $CS_IMAGE_NAME
-- template: Jobs/Code-Quality.gitlab-ci.yml
+  - component: $CI_SERVER_FQDN/components/secret-detection/secret-detection@~latest
+    inputs:
+      stage: '❄️ Security'
+  - component: $CI_SERVER_FQDN/components/sast/sast@2.0.1
+    inputs:
+      stage: '❄️ Security'
+      include_experimental: 'true'
+  - component: $CI_SERVER_FQDN/components/container-scanning/container-scanning@4.0.2
+    inputs:
+      stage: '❄️ Security'
+      cs_image: $CS_IMAGE_NAME
+  - template: Jobs/Code-Quality.gitlab-ci.yml
+  - template: Jobs/SAST.gitlab-ci.yml
 
-#Global variables
-variables:
-  SECURE_LOG_LEVEL: debug
-  RUNNER_GENERATE_ARTIFACTS_METADATA: "true"
-  PIP_CACHE_DIR: "$CI_PROJECT_DIR/.cache/pip"
-  CS_IMAGE_NAME: "${CI_REGISTRY_IMAGE}:${CI_COMMIT_SHA}"
-
-# Historic Scan for Secrets
+# Overwriting Historic Scan for Secrets
 secret_detection:
   variables:
     SECRET_DETECTION_HISTORIC_SCAN: 'true'
@@ -33,6 +27,35 @@ secret_detection:
 # Overwriting Stage for Code Quality
 code_quality:
   stage: "\U0001F682 test"
+
+# Overwriting Stage for SAST
+sast:
+  stage: '❄️ Security'
+
+# Adding Advanced SAST
+gitlab-advanced-sast:
+  extends: .sast-analyzer
+  image:
+    name: "$SAST_ANALYZER_IMAGE"
+  variables:
+    SEARCH_MAX_DEPTH: 20
+    SAST_ANALYZER_IMAGE_TAG: 0
+    SAST_ANALYZER_IMAGE: "$SECURE_ANALYZERS_PREFIX/gitlab-advanced-sast:$SAST_ANALYZER_IMAGE_TAG$SAST_IMAGE_SUFFIX"
+  rules:
+    - if: $SAST_DISABLED == 'true' || $SAST_DISABLED == '1'
+      when: never
+    - if: $SAST_EXCLUDED_ANALYZERS =~ /gitlab-advanced-sast/
+      when: never
+    - if: $CI_COMMIT_BRANCH
+      exists:
+        - '**/*.py'
+
+#Global variables
+variables:
+  SECURE_LOG_LEVEL: debug
+  RUNNER_GENERATE_ARTIFACTS_METADATA: "true"
+  PIP_CACHE_DIR: "$CI_PROJECT_DIR/.cache/pip"
+  CS_IMAGE_NAME: "${CI_REGISTRY_IMAGE}:${CI_COMMIT_SHA}"
 
 stages:
   - 'X-RAY'
