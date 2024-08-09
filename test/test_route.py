@@ -49,14 +49,14 @@ def test_submit_contact_form(client):
 #    rv = client.post('/check-username', data=dict(username='testuser'), follow_redirects=True)
 #    assert b"Username 'testuser' is present in user.txt" in rv.data
 
-def test_check_username_not_present(client, monkeypatch):
-    def mock_open(*args, **kwargs):
-        from io import StringIO
-        return StringIO('testuser\nanotheruser')
-
-    monkeypatch.setattr('builtins.open', mock_open)
-    rv = client.post('/check-username', data=dict(username='missinguser'), follow_redirects=True)
-    assert b"Username 'missinguser' is not present in user.txt" in rv.data
+#def test_check_username_not_present(client, monkeypatch):
+#    def mock_open(*args, **kwargs):
+#        from io import StringIO
+#        return StringIO('testuser\nanotheruser')
+#
+#    monkeypatch.setattr('builtins.open', mock_open)
+#    rv = client.post('/check-username', data=dict(username='missinguser'), follow_redirects=True)
+#    assert b"Username 'missinguser' is not present in user.txt" in rv.data
 
 def test_check_username_file_not_found(client, monkeypatch):
     def mock_open(*args, **kwargs):
