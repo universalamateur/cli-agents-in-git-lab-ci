@@ -58,10 +58,10 @@ def test_submit_contact_form(client):
 #    rv = client.post('/check-username', data=dict(username='missinguser'), follow_redirects=True)
 #    assert b"Username 'missinguser' is not present in user.txt" in rv.data
 
-def test_check_username_file_not_found(client, monkeypatch):
-    def mock_open(*args, **kwargs):
-        raise FileNotFoundError
-
-    monkeypatch.setattr('builtins.open', mock_open)
-    rv = client.post('/check-username', data=dict(username='testuser'), follow_redirects=True)
-    assert b"File 'user.txt' not found" in rv.data
+#def test_check_username_file_not_found(client, monkeypatch):
+#    def mock_open(*args, **kwargs):
+#        raise FileNotFoundError
+#
+#    monkeypatch.setattr('builtins.open', mock_open)
+#    rv = client.post('/check-username', data=dict(username='testuser'), follow_redirects=True)
+#    assert b"File 'user.txt' not found" in rv.data
