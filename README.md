@@ -26,3 +26,5 @@ For local AI help run `ollama run codellama:34b-python-q6_K` or `ollama run code
 ## Project status
 
 WIP
+
+Commit for policy
