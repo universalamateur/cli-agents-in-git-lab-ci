@@ -18,6 +18,9 @@ include:
   - rules:
       - if: $MANUAL_PIPELINE_TYPE == "Run IaC project"
     local: .gitlab/ci/iac.yml
+  - component: $CI_SERVER_FQDN/components/secret-detection/secret-detection@1.1.2
+    inputs:
+      stage : '❄️ Security'
 
 # Overwriting Stage for Code Quality
 code_quality:
