@@ -142,7 +142,50 @@ artifacts:test:
   after_script:
   - echo "Artifact is tested!"
 
-deploy-prod:
+# SubComponent A Runs
+SubComponentA:
+  stage: '⚙️ Run'
+  needs:
+  - artifacts:test
+  # `trigger` is the keyword to create a child pipeline
+  trigger:
+    # Include the configuration file of the child pipeline
+    include: SubComponentA/.gitlab-ci.yml
+    # With this strategy, the parent only succeed if the child succeed too
+    strategy: depend
+
+# SubComponent B configuration
+SubComponentB:
+  stage: '⚙️ Run'
+  needs:
+  - artifacts:test
+  trigger:
+    include: SubComponentB/.gitlab-ci.yml
+    strategy: depend
+
+# SubComponent C configuration
+SubComponentC:
+  stage: '⚙️ Run'
+  needs:
+  - artifacts:test
+  trigger:
+    include: SubComponentC/.gitlab-ci.yml
+    strategy: depend
+
+deploy:package:
+  stage: '🐍 deploy'
+  needs:
+  - Functional:tests
+  image: python:3.11
+  script:
+    - pip install -r requirements.txt
+    - PYTHONPATH=. pytest 
+    - pip install build twine
+    - python -m build
+    - TWINE_PASSWORD=${CI_JOB_TOKEN} TWINE_USERNAME=gitlab-ci-token python -m twine upload --repository-url ${CI_API_V4_URL}/projects/${CI_PROJECT_ID}/packages/pypi dist/*
+
+
+deploy:prod:
   stage: '🐍 deploy'
   needs:
   - vanilla:build-job

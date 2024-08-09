@@ -1,8 +1,4 @@
-# A single job is required for a CI file to be syntactically correct.
-# Since all other includes are optional, this dummy job fulfills the requirements.
 dummy:
   stage: .pre
   script:
-    - echo
-  rules:
-    - when: never
+    - echo "not job"

@@ -1,0 +1,7 @@
+stages:
+  - subB
+
+job:
+  stage: subB
+  script:
+    - echo "I am subComp B"
