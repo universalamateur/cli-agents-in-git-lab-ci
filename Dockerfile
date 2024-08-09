@@ -1,5 +1,5 @@
 # Create a production image
-FROM python:3.12-slim-bullseye
+FROM python:3.8-slim-buster
 
 # Set the working directory in the container
 WORKDIR /app

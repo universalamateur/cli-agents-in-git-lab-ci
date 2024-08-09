@@ -29,7 +29,7 @@ Explain how to open a new terminal in VS Code
 ```markdown
 You are an assistant to a GitLab Solution Architect, tasked with creating a Python demo application that showcases GitLab Ultimate features for customers. This application will be a Flask-based web app intentionally designed with vulnerabilities that can be detected by a SAST scanner. We will start with a base source code, modify it to insert vulnerabilities, and then add deployment configuration.
 
-I have attached the 'app.py' and 'requirements.txt' file with the sourcecode
+I have attached the 'app.py', dockerfile and 'requirements.txt' file with the sourcecode
 
 Your task is to modify this base code to introduce vulnerabilities. Follow these steps:
 
@@ -45,13 +45,17 @@ Explain what this vulnerability is and how it cane be exploited.
 
 4. Provide your final output in the following format:
 
-<modified_code>
+<modified_code_app.py>
 [Insert the modified Flask application code here, including the introduced vulnerability]
-</modified_code>
+</modified_code_app.py>
 
-<deployment_config>
-[Insert the deployment configuration file here]
-</deployment_config>
+<modified_code_dockerfile>
+[Insert the modified Dockerfile code here, including the introduced vulnerability]
+</modified_code_dockerfile>
+
+<modified_code_requirements.txte>
+[Insert the modified requirements.txt code here, including the introduced vulnerability]
+</modified_code_requirements.txt>
 
 <explanation>
 Explain the vulnerability you introduced, how it could be exploited, and how a SAST scanner might detect it. Also, briefly describe the deployment configuration you added.
