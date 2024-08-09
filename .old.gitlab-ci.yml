@@ -1,0 +1,165 @@
+#Default Image
+image: bash:5.2.26-alpine3.19
+
+# You can override the included template(s) by including variable overrides
+# SAST customization: https://docs.gitlab.com/ee/user/application_security/sast/#customizing-the-sast-settings
+# Secret Detection customization: https://docs.gitlab.com/ee/user/application_security/secret_detection/pipeline/#customization
+include:
+  - component: $CI_SERVER_FQDN/components/secret-detection/secret-detection@~latest
+    inputs:
+      stage: '❄️ Security'
+  - component: $CI_SERVER_FQDN/components/sast/sast@2.0.1
+    inputs:
+      stage: '❄️ Security'
+      include_experimental: 'true'
+  - component: $CI_SERVER_FQDN/components/container-scanning/container-scanning@4.0.2
+    inputs:
+      stage: '❄️ Security'
+      cs_image: $CS_IMAGE_NAME
+  - template: Jobs/Code-Quality.gitlab-ci.yml
+  - template: Jobs/SAST.gitlab-ci.yml
+
+# Overwriting Historic Scan for Secrets
+secret_detection:
+  variables:
+    SECRET_DETECTION_HISTORIC_SCAN: 'true'
+
+# Overwriting Stage for Code Quality
+code_quality:
+  stage: "\U0001F682 test"
+
+# Overwriting Stage for SAST
+sast:
+  stage: '❄️ Security'
+
+# Adding Advanced SAST
+gitlab-advanced-sast:
+  extends: .sast-analyzer
+  image:
+    name: "$SAST_ANALYZER_IMAGE"
+  variables:
+    SEARCH_MAX_DEPTH: 20
+    SAST_ANALYZER_IMAGE_TAG: 0
+    SAST_ANALYZER_IMAGE: "$SECURE_ANALYZERS_PREFIX/gitlab-advanced-sast:$SAST_ANALYZER_IMAGE_TAG$SAST_IMAGE_SUFFIX"
+  rules:
+    - if: $SAST_DISABLED == 'true' || $SAST_DISABLED == '1'
+      when: never
+    - if: $SAST_EXCLUDED_ANALYZERS =~ /gitlab-advanced-sast/
+      when: never
+    - if: $CI_COMMIT_BRANCH
+      exists:
+        - '**/*.py'
+
+#Global variables
+variables:
+  SECURE_LOG_LEVEL: debug
+  RUNNER_GENERATE_ARTIFACTS_METADATA: "true"
+  PIP_CACHE_DIR: "$CI_PROJECT_DIR/.cache/pip"
+  CS_IMAGE_NAME: "${CI_REGISTRY_IMAGE}:${CI_COMMIT_SHA}"
+
+stages:
+  - 'X-RAY'
+  - ❄️ Security
+  - 🛠 build  
+  - 🚂 test   
+  - ⚙️ Run    
+  - 🐍 deploy
+  - 🛑  Stop
+  - 📚 cleanup
+
+#Building the image
+image:build:
+  stage: "\U0001F6E0 build"
+  needs: []
+  image:
+    name: gcr.io/kaniko-project/executor:v1.9.0-debug
+    entrypoint: [""]
+  script:
+    - /kaniko/executor
+      --context "${CI_PROJECT_DIR}"
+      --dockerfile "${CI_PROJECT_DIR}/Dockerfile"
+      --destination "${CI_REGISTRY_IMAGE}:${CI_COMMIT_SHA}"
+
+vanilla:build-job:
+  stage: "\U0001F6E0 build"
+  needs: []
+  script:
+  - echo "Hello, $GITLAB_USER_LOGIN!"
+
+artifacts:build-job:
+  stage: "\U0001F6E0 build"
+  needs: []
+  before_script:
+  - echo "First I go"
+  script:
+  - echo "Then me in the midle"
+  - echo "An Artifact" > artifact-text.txt
+  - echo "<!DOCTYPE html><html><head><title>My Mini HTML Artifact</title></head><body><h1>Hello
+    Report!</h1></body></html>" > artifact-html.html
+  after_script:
+  - echo "Then me at the end"
+  artifacts:
+    paths:
+    - artifact-text.txt
+    - artifact-html.html
+    expire_in: 1 hour
+    expose_as: HTML Report in MR
+
+vanilla:test:
+  stage: "\U0001F682 test"
+  needs:
+  - vanilla:build-job
+  script:
+  - echo "This job tests something"
+
+Functional:tests:
+  stage: "\U0001F682 test"
+  needs: []
+  image: python:3.11
+  script:
+    - pip install -r requirements.txt
+    - PYTHONPATH=. pytest 
+    - pip install pytest-cov
+    - PYTHONPATH=. pytest --cov --cov-report term --cov-report xml:coverage.xml
+  artifacts:
+    reports:
+      coverage_report:
+        coverage_format: cobertura
+        path: coverage.xml
+
+artifacts:test:
+  stage: "\U0001F682 test"
+  needs:
+  - artifacts:build-job
+  before_script:
+  - pwd
+  - ls -la
+  script:
+  - cat artifact-text.txt
+  - cat 'artifact-html.html'
+  after_script:
+  - echo "Artifact is tested!"
+
+deploy-prod:
+  stage: "\U0001F40D deploy"
+  needs:
+  - vanilla:build-job
+  - artifacts:test
+  script:
+  - echo "This job deploys something from the $CI_COMMIT_BRANCH branch."
+  environment: production
+
+xray:
+  stage: 'X-RAY'
+  image: registry.gitlab.com/gitlab-org/code-creation/repository-x-ray:latest
+  allow_failure: true
+  needs: []
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_PIPELINE_SOURCE == "schedule"
+  variables:
+    OUTPUT_DIR: reports
+  script:
+    - x-ray-scan -p "$CI_PROJECT_DIR" -o "$OUTPUT_DIR"
+  artifacts:
+    reports:
+      repository_xray: "$OUTPUT_DIR/*/*.json"

@@ -1,32 +1,15 @@
 #Default Image
 image: bash:5.2.26-alpine3.19
 
-# You can override the included template(s) by including variable overrides
+# Including Code Quality and advanced SAST
 # SAST customization: https://docs.gitlab.com/ee/user/application_security/sast/#customizing-the-sast-settings
-# Secret Detection customization: https://docs.gitlab.com/ee/user/application_security/secret_detection/pipeline/#customization
 include:
-  - component: $CI_SERVER_FQDN/components/secret-detection/secret-detection@~latest
-    inputs:
-      stage: '❄️ Security'
-  - component: $CI_SERVER_FQDN/components/sast/sast@2.0.1
-    inputs:
-      stage: '❄️ Security'
-      include_experimental: 'true'
-  - component: $CI_SERVER_FQDN/components/container-scanning/container-scanning@4.0.2
-    inputs:
-      stage: '❄️ Security'
-      cs_image: $CS_IMAGE_NAME
   - template: Jobs/Code-Quality.gitlab-ci.yml
   - template: Jobs/SAST.gitlab-ci.yml
 
-# Overwriting Historic Scan for Secrets
-secret_detection:
-  variables:
-    SECRET_DETECTION_HISTORIC_SCAN: 'true'
-
 # Overwriting Stage for Code Quality
 code_quality:
-  stage: "\U0001F682 test"
+  stage: '🚂 test'
 
 # Overwriting Stage for SAST
 sast:
@@ -58,18 +41,17 @@ variables:
   CS_IMAGE_NAME: "${CI_REGISTRY_IMAGE}:${CI_COMMIT_SHA}"
 
 stages:
-  - 'X-RAY'
   - ❄️ Security
-  - 🛠 build  
-  - 🚂 test   
-  - ⚙️ Run    
+  - 🛠 build
+  - 🚂 test
+  - ⚙️ Run
   - 🐍 deploy
-  - 🛑  Stop
+  - 🛑 Stop
   - 📚 cleanup
 
 #Building the image
 image:build:
-  stage: "\U0001F6E0 build"
+  stage: '🛠 build'
   needs: []
   image:
     name: gcr.io/kaniko-project/executor:v1.9.0-debug
@@ -81,13 +63,13 @@ image:build:
       --destination "${CI_REGISTRY_IMAGE}:${CI_COMMIT_SHA}"
 
 vanilla:build-job:
-  stage: "\U0001F6E0 build"
+  stage: '🛠 build'
   needs: []
   script:
   - echo "Hello, $GITLAB_USER_LOGIN!"
 
 artifacts:build-job:
-  stage: "\U0001F6E0 build"
+  stage: '🛠 build'
   needs: []
   before_script:
   - echo "First I go"
@@ -106,14 +88,14 @@ artifacts:build-job:
     expose_as: HTML Report in MR
 
 vanilla:test:
-  stage: "\U0001F682 test"
+  stage: '🚂 test'
   needs:
   - vanilla:build-job
   script:
   - echo "This job tests something"
 
 Functional:tests:
-  stage: "\U0001F682 test"
+  stage: '🚂 test'
   needs: []
   image: python:3.11
   script:
@@ -128,7 +110,7 @@ Functional:tests:
         path: coverage.xml
 
 artifacts:test:
-  stage: "\U0001F682 test"
+  stage: '🚂 test'
   needs:
   - artifacts:build-job
   before_script:
@@ -141,25 +123,10 @@ artifacts:test:
   - echo "Artifact is tested!"
 
 deploy-prod:
-  stage: "\U0001F40D deploy"
+  stage: '🐍 deploy'
   needs:
   - vanilla:build-job
   - artifacts:test
   script:
   - echo "This job deploys something from the $CI_COMMIT_BRANCH branch."
   environment: production
-
-xray:
-  stage: 'X-RAY'
-  image: registry.gitlab.com/gitlab-org/code-creation/repository-x-ray:latest
-  allow_failure: true
-  needs: []
-  rules:
-    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_PIPELINE_SOURCE == "schedule"
-  variables:
-    OUTPUT_DIR: reports
-  script:
-    - x-ray-scan -p "$CI_PROJECT_DIR" -o "$OUTPUT_DIR"
-  artifacts:
-    reports:
-      repository_xray: "$OUTPUT_DIR/*/*.json"
