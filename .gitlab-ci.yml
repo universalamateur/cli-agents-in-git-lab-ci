@@ -54,6 +54,7 @@ variables:
   RUNNER_GENERATE_ARTIFACTS_METADATA: "true"
   PIP_CACHE_DIR: "$CI_PROJECT_DIR/.cache/pip"
   CS_IMAGE_NAME: "${CI_REGISTRY_IMAGE}:${CI_COMMIT_SHA}"
+  CS_IMAGE : "${CI_REGISTRY_IMAGE}:${CI_COMMIT_SHA}"
   MANUAL_PIPELINE_TYPE:
     description: "Select which job to execute"
     value: None
