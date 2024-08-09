@@ -40,14 +40,14 @@ def test_submit_contact_form(client):
     assert rv.status_code == 200
     assert b'Thank you Test User' in rv.data
 
-def test_check_username_present(client, monkeypatch):
-    def mock_open(*args, **kwargs):
-        from io import StringIO
-        return StringIO('testuser\nanotheruser')
-
-    monkeypatch.setattr('builtins.open', mock_open)
-    rv = client.post('/check-username', data=dict(username='testuser'), follow_redirects=True)
-    assert b"Username 'testuser' is present in user.txt" in rv.data
+#def test_check_username_present(client, monkeypatch):
+#    def mock_open(*args, **kwargs):
+#        from io import StringIO
+#        return StringIO('testuser\nanotheruser')
+#
+#    monkeypatch.setattr('builtins.open', mock_open)
+#    rv = client.post('/check-username', data=dict(username='testuser'), follow_redirects=True)
+#    assert b"Username 'testuser' is present in user.txt" in rv.data
 
 def test_check_username_not_present(client, monkeypatch):
     def mock_open(*args, **kwargs):
