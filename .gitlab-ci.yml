@@ -184,7 +184,47 @@ deploy:package:
     - python -m build
     - TWINE_PASSWORD=${CI_JOB_TOKEN} TWINE_USERNAME=gitlab-ci-token python -m twine upload --repository-url ${CI_API_V4_URL}/projects/${CI_PROJECT_ID}/packages/pypi dist/*
 
+# Deploy a review app
+deploy:review_app:
+  stage: '🐍 deploy'
+  needs:
+  - vanilla:build-job
+  - artifacts:test
+  script:
+    - echo "Deploy a review app"
+  environment:
+    name: review/$CI_COMMIT_REF_SLUG
+    url: https://$CI_ENVIRONMENT_SLUG.example.com
+    on_stop: stop_review
+  rules:
+    - if: $CI_COMMIT_BRANCH == "main"
+      when: never
+    - if: $CI_MERGE_REQUEST_ID
 
+# Stop the review app
+stop_review:
+  stage: '🐍 deploy'
+  script:
+    - echo "Remove review app"
+  environment:
+    name: review/$CI_COMMIT_REF_SLUG
+    action: stop
+  rules:
+    - if: $CI_MERGE_REQUEST_ID
+      when: manual
+
+# Deplo Production Job
+deploy:staging:
+  stage: '🐍 deploy'
+  script:
+    - echo "Deploy to staging server"
+  environment:
+    name: staging
+    url: https://staging.example.com
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+
+# Deplo Production Job
 deploy:prod:
   stage: '🐍 deploy'
   needs:
@@ -192,4 +232,9 @@ deploy:prod:
   - artifacts:test
   script:
   - echo "This job deploys something from the $CI_COMMIT_BRANCH branch."
-  environment: production
+  environment:
+    name: production
+    url: https://example.com
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+      when: manual
