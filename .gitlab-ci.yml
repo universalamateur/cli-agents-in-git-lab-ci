@@ -6,6 +6,18 @@ image: bash:5.2.26-alpine3.19
 include:
   - template: Jobs/Code-Quality.gitlab-ci.yml
   - template: Jobs/SAST.gitlab-ci.yml
+  - rules:
+      - if: $CI_PIPELINE_SOURCE != "web" && $MANUAL_PIPELINE_TYPE == "None"
+    local: .gitlab/ci/none.yml
+  - rules:
+      - if: $MANUAL_PIPELINE_TYPE == "Deploy to production"
+    local: .gitlab/ci/manual-deploy.yml
+  - rules:
+      - if: $MANUAL_PIPELINE_TYPE == "Refresh tokens"
+    local: .gitlab/ci/refresh.yml
+  - rules:
+      - if: $MANUAL_PIPELINE_TYPE == "Run IaC project"
+    local: .gitlab/ci/iac.yml
 
 # Overwriting Stage for Code Quality
 code_quality:
@@ -39,6 +51,14 @@ variables:
   RUNNER_GENERATE_ARTIFACTS_METADATA: "true"
   PIP_CACHE_DIR: "$CI_PROJECT_DIR/.cache/pip"
   CS_IMAGE_NAME: "${CI_REGISTRY_IMAGE}:${CI_COMMIT_SHA}"
+  MANUAL_PIPELINE_TYPE:
+    description: "Select which job to execute"
+    value: None
+    options:
+      - None
+      - Deploy to production
+      - Refresh tokens
+      - Run IaC project
 
 stages:
   - ❄️ Security
