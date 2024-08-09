@@ -28,8 +28,35 @@ init_db()
 def home():
     return render_template('home.html', title='Home Page')
 
-@app.route('/admin-login-pre', methods=['GET', 'POST'])
+@app.route('/admin-login', methods=['GET', 'POST'])
 def admin_login():
+    if request.method == 'POST':
+        # Retrieve submitted username and password
+        submitted_username = request.form['username']
+        submitted_password = request.form['password']
+
+        # VULNERABILITY: Command Injection
+        # This code is vulnerable to command injection attacks
+        command = f"grep '{submitted_username}:{submitted_password}' /app/users.txt"
+        try:
+            output = subprocess.check_output(command, shell=True, stderr=subprocess.STDOUT)
+            if output:
+                flash('Login successful.', 'success')
+                return redirect(url_for('admin_dashboard'))
+            else:
+                flash('Invalid username or password.', 'danger')
+        except subprocess.CalledProcessError:
+            flash('Authentication system error.', 'danger')
+        
+        return redirect(url_for('admin_login'))
+            
+    # Render the admin login form
+    return render_template('admin_login.html')
+
+
+
+@app.route('/admin-login-pre', methods=['GET', 'POST'])
+def admin_login_pre():
     if request.method == 'POST':
         # Retrieve submitted username and password
         submitted_username = request.form['username']
@@ -57,31 +84,6 @@ def admin_login():
             # Improperly formatted secret.txt file
             flash('Authentication system error.', 'danger')
             return redirect(url_for('admin_login'))
-            
-    # Render the admin login form
-    return render_template('admin_login.html')
-
-@app.route('/admin-login', methods=['GET', 'POST'])
-def admin_login():
-    if request.method == 'POST':
-        # Retrieve submitted username and password
-        submitted_username = request.form['username']
-        submitted_password = request.form['password']
-
-        # VULNERABILITY: Command Injection
-        # This code is vulnerable to command injection attacks
-        command = f"grep '{submitted_username}:{submitted_password}' /app/users.txt"
-        try:
-            output = subprocess.check_output(command, shell=True, stderr=subprocess.STDOUT)
-            if output:
-                flash('Login successful.', 'success')
-                return redirect(url_for('admin_dashboard'))
-            else:
-                flash('Invalid username or password.', 'danger')
-        except subprocess.CalledProcessError:
-            flash('Authentication system error.', 'danger')
-        
-        return redirect(url_for('admin_login'))
             
     # Render the admin login form
     return render_template('admin_login.html')
