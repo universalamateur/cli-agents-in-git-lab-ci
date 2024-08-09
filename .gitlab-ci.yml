@@ -196,7 +196,7 @@ deploy:review_app:
     url: https://$CI_ENVIRONMENT_SLUG.example.com
     on_stop: stop_review
   rules:
-    - if: $CI_COMMIT_BRANCH == "main"
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
       when: never
     - if: $CI_MERGE_REQUEST_ID
 
@@ -224,7 +224,7 @@ deploy:staging:
     name: staging
     url: https://staging.example.com
   rules:
-    - if: $CI_COMMIT_BRANCH != $CI_DEFAULT_BRANCH
+    - if: $CI_MERGE_REQUEST_ID
       when: never
 
 # Deplo Production Job
