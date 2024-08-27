@@ -1,0 +1,245 @@
+#Default Image
+image: bash:5.2.26-alpine3.19
+
+# Including Code Quality and advanced SAST
+# SAST customization: https://docs.gitlab.com/ee/user/application_security/sast/#customizing-the-sast-settings
+include:
+  - template: Jobs/Code-Quality.gitlab-ci.yml
+  - template: Jobs/SAST.gitlab-ci.yml
+  - rules:
+      - if: $CI_PIPELINE_SOURCE != "web" && $MANUAL_PIPELINE_TYPE == "None"
+    local: .gitlab/ci/none.yml
+  - rules:
+      - if: $MANUAL_PIPELINE_TYPE == "Deploy to production"
+    local: .gitlab/ci/manual-deploy.yml
+  - rules:
+      - if: $MANUAL_PIPELINE_TYPE == "Refresh tokens"
+    local: .gitlab/ci/refresh.yml
+  - rules:
+      - if: $MANUAL_PIPELINE_TYPE == "Run IaC project"
+    local: .gitlab/ci/iac.yml
+  - component: $CI_SERVER_FQDN/components/secret-detection/secret-detection@1.1.2
+    inputs:
+      stage : '❄️ Security'
+
+# Overwriting Stage for Code Quality
+code_quality:
+  stage: '🚂 test'
+
+# Overwriting Stage for SAST
+sast:
+  stage: '❄️ Security'
+
+# Adding Advanced SAST
+gitlab-advanced-sast:
+  extends: .sast-analyzer
+  image:
+    name: "$SAST_ANALYZER_IMAGE"
+  variables:
+    SEARCH_MAX_DEPTH: 20
+    SAST_ANALYZER_IMAGE_TAG: 0
+    SAST_ANALYZER_IMAGE: "$SECURE_ANALYZERS_PREFIX/gitlab-advanced-sast:$SAST_ANALYZER_IMAGE_TAG$SAST_IMAGE_SUFFIX"
+  rules:
+    - if: $SAST_DISABLED == 'true' || $SAST_DISABLED == '1'
+      when: never
+    - if: $SAST_EXCLUDED_ANALYZERS =~ /gitlab-advanced-sast/
+      when: never
+    - if: $CI_COMMIT_BRANCH
+      exists:
+        - '**/*.py'
+
+#Global variables
+variables:
+  SECURE_LOG_LEVEL: debug
+  RUNNER_GENERATE_ARTIFACTS_METADATA: "true"
+  PIP_CACHE_DIR: "$CI_PROJECT_DIR/.cache/pip"
+  CS_IMAGE_NAME: "${CI_REGISTRY_IMAGE}:${CI_COMMIT_SHA}"
+  CS_IMAGE : "${CI_REGISTRY_IMAGE}:${CI_COMMIT_SHA}"
+  MANUAL_PIPELINE_TYPE:
+    description: "Select which job to execute"
+    value: None
+    options:
+      - None
+      - Deploy to production
+      - Refresh tokens
+      - Run IaC project
+
+stages:
+  - ❄️ Security
+  - 🛠 build
+  - 🚂 test
+  - ⚙️ Run
+  - 🐍 deploy
+  - 🛑 Stop
+  - 📚 cleanup
+
+#Building the image
+image:build:
+  stage: '🛠 build'
+  needs: []
+  image:
+    name: gcr.io/kaniko-project/executor:v1.9.0-debug
+    entrypoint: [""]
+  script:
+    - /kaniko/executor
+      --context "${CI_PROJECT_DIR}"
+      --dockerfile "${CI_PROJECT_DIR}/Dockerfile"
+      --destination "${CI_REGISTRY_IMAGE}:${CI_COMMIT_SHA}"
+
+vanilla:build-job:
+  stage: '🛠 build'
+  needs: []
+  script:
+  - echo "Hello, $GITLAB_USER_LOGIN!"
+
+artifacts:build-job:
+  stage: '🛠 build'
+  needs: []
+  before_script:
+  - echo "First I go"
+  script:
+  - echo "Then me in the midle"
+  - echo "An Artifact" > artifact-text.txt
+  - echo "<!DOCTYPE html><html><head><title>My Mini HTML Artifact</title></head><body><h1>Hello
+    Report!</h1></body></html>" > artifact-html.html
+  after_script:
+  - echo "Then me at the end"
+  artifacts:
+    paths:
+    - artifact-text.txt
+    - artifact-html.html
+    expire_in: 1 hour
+    expose_as: HTML Report in MR
+
+vanilla:test:
+  stage: '🚂 test'
+  needs:
+  - vanilla:build-job
+  script:
+  - echo "This job tests something"
+
+Functional:tests:
+  stage: '🚂 test'
+  needs: []
+  image: python:3.11
+  script:
+    - pip install -r requirements.txt
+    - PYTHONPATH=. 
+    - pip install pytest pytest-cov
+    - PYTHONPATH=. pytest --cov --cov-report term --cov-report xml:coverage.xml
+  artifacts:
+    reports:
+      coverage_report:
+        coverage_format: cobertura
+        path: coverage.xml
+
+artifacts:test:
+  stage: '🚂 test'
+  needs:
+  - artifacts:build-job
+  before_script:
+  - pwd
+  - ls -la
+  script:
+  - cat artifact-text.txt
+  - cat 'artifact-html.html'
+  after_script:
+  - echo "Artifact is tested!"
+
+# SubComponent A Runs
+SubComponentA:
+  stage: '⚙️ Run'
+  needs:
+  - artifacts:test
+  # `trigger` is the keyword to create a child pipeline
+  trigger:
+    # Include the configuration file of the child pipeline
+    include: SubComponentA/.gitlab-ci.yml
+    # With this strategy, the parent only succeed if the child succeed too
+    strategy: depend
+
+# SubComponent B configuration
+SubComponentB:
+  stage: '⚙️ Run'
+  needs:
+  - artifacts:test
+  trigger:
+    include: SubComponentB/.gitlab-ci.yml
+    strategy: depend
+
+# SubComponent C configuration
+SubComponentC:
+  stage: '⚙️ Run'
+  needs:
+  - artifacts:test
+  trigger:
+    include: SubComponentC/.gitlab-ci.yml
+    strategy: depend
+
+deploy:package:
+  stage: '🐍 deploy'
+  needs:
+  - Functional:tests
+  image: python:3.11
+  script:
+    - pip install -r requirements.txt
+    - pip install build twine
+    - python -m build
+    - TWINE_PASSWORD=${CI_JOB_TOKEN} TWINE_USERNAME=gitlab-ci-token python -m twine upload --repository-url ${CI_API_V4_URL}/projects/${CI_PROJECT_ID}/packages/pypi dist/*
+
+# Deploy a review app
+deploy:review_app:
+  stage: '🐍 deploy'
+  needs:
+  - vanilla:build-job
+  - artifacts:test
+  script:
+    - echo "Deploy a review app"
+  environment:
+    name: review/$CI_COMMIT_REF_SLUG
+    url: https://$CI_ENVIRONMENT_SLUG.example.com
+    on_stop: stop_review
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+      when: never
+
+
+# Stop the review app
+stop_review:
+  stage: '🐍 deploy'
+  script:
+    - echo "Remove review app"
+  environment:
+    name: review/$CI_COMMIT_REF_SLUG
+    action: stop
+
+
+# Deploy Stagin Job
+deploy:staging:
+  stage: '🐍 deploy'
+  needs:
+  - vanilla:build-job
+  - artifacts:test
+  script:
+    - echo "Deploy to staging server"
+  environment:
+    name: staging
+    url: https://staging.example.com
+  rules:
+    - if: $CI_MERGE_REQUEST_ID
+      when: never
+
+# Deplo Production Job
+deploy:prod:
+  stage: '🐍 deploy'
+  needs:
+  - vanilla:build-job
+  - artifacts:test
+  script:
+  - echo "This job deploys something from the $CI_COMMIT_BRANCH branch."
+  environment:
+    name: production
+    url: https://example.com
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+      when: manual
