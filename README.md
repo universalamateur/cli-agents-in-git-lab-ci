@@ -10,6 +10,8 @@ This project demonstrates the end-to-end lifecycle of a cloud-native application
 1. virtual enviroment `python3 -m venv ./.venv`
 1. Install reqs `./.venv/bin/python3 -m  pip install -r requirements.txt`
 1. run app `./.venv/bin/python3 -m flask run`
+1. install tests `./.venv/bin/python3 -m pip install pytest pytest-cov`
+1. test app `./.venv/bin/python3 -m pytest --cov --cov-report term --cov-report xml:coverage.xml`
 1. if new reqs come through, install in venv, then `./.venv/bin/python3 -m pip freeze >| ./requirements.txt`
 
 For local AI help run `ollama run codellama:34b-python-q6_K` or `ollama run codestral`
