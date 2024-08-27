@@ -164,5 +164,30 @@ def get_file(filename):
     file_path = os.path.join('/app/files', filename)
     return send_file(file_path)
 
+# Dict for NATO Alphabet
+NATO_ALPHABET = {
+    'A': 'Alpha', 'B': 'Bravo', 'C': 'Charlie', 'D': 'Delta', 'E': 'Echo',
+    'F': 'Foxtrot', 'G': 'Golf', 'H': 'Hotel', 'I': 'India', 'J': 'Juliet',
+    'K': 'Kilo', 'L': 'Lima', 'M': 'Mike', 'N': 'November', 'O': 'Oscar',
+    'P': 'Papa', 'Q': 'Quebec', 'R': 'Romeo', 'S': 'Sierra', 'T': 'Tango',
+    'U': 'Uniform', 'V': 'Victor', 'W': 'Whiskey', 'X': 'X-ray', 'Y': 'Yankee',
+    'Z': 'Zulu'
+}
+
+# Route to give back the Nato Alphabet
+@app.route('/nato-echo/<string:input_string>')
+def nato_echo(input_string):
+    """
+    This route takes a string as input and returns the string converted to the NATO phonetic alphabet.
+    For example, if the input is "HELLO", the output will be "Hotel Echo Lima Lima Oscar".
+    """
+    result = []
+    for char in input_string.upper():
+        if char.isalpha():
+            result.append(NATO_ALPHABET.get(char, char))
+        else:
+            result.append(char)
+    return ' '.join(result)
+
 if __name__ == '__main__':
     app.run(debug=True)
