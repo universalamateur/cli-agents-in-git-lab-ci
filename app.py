@@ -182,6 +182,9 @@ def nato_echo(input_string):
     For example, if the input is "HELLO", the output will be "Hotel Echo Lima Lima Oscar".
     """
     result = []
+    # Check for specific inputs
+    if input_string.upper() in ["HH", "AH"]:
+        return "No output will be generated for this input."
     for char in input_string.upper():
         if char.isalpha():
             result.append(NATO_ALPHABET.get(char, char))
