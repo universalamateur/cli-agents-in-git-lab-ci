@@ -190,7 +190,7 @@ def nato_echo(input_string):
     # Check for specific inputs
     if not decoded_input:
         return "Error: Input string is empty", 400
-    if decoded_input.upper() in ["HH", "AH"]:
+    if decoded_input.upper() in ["HH", "AH", "ACAB"]:
         return "No output will be generated for this input."
     
     for char in decoded_input.upper():
