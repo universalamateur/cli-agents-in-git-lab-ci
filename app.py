@@ -7,6 +7,7 @@ import pytz
 import sqlite3
 import subprocess
 import os
+from urllib.parse import unquote
 
 app = Flask(__name__)
 
@@ -175,17 +176,24 @@ NATO_ALPHABET = {
 }
 
 # Route to give back the Nato Alphabet
-@app.route('/nato-echo/<string:input_string>')
+@app.route('/nato-echo/', defaults={'input_string': ''})
+@app.route('/nato-echo/<path:input_string>')
 def nato_echo(input_string):
     """
     This route takes a string as input and returns the string converted to the NATO phonetic alphabet.
-    For example, if the input is "HELLO", the output will be "Hotel Echo Lima Lima Oscar".
+    It properly handles URL-encoded input, including spaces and special characters.
     """
+    # Decode the URL-encoded input string
+    decoded_input = unquote(input_string)
+
     result = []
     # Check for specific inputs
-    if input_string.upper() in ["HH", "AH"]:
+    if not decoded_input:
+        return "Error: Input string is empty", 400
+    if decoded_input.upper() in ["HH", "AH"]:
         return "No output will be generated for this input."
-    for char in input_string.upper():
+    
+    for char in decoded_input.upper():
         if char.isalpha():
             result.append(NATO_ALPHABET.get(char, char))
         else:
