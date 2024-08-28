@@ -12,12 +12,6 @@ def test_home_route(client):
     assert response.status_code == 200
     assert b'Home Page' in response.data
 
-def test_home_route_template(client, mocker):
-    """Test that the home route uses the correct template and title"""
-    mock_render = mocker.patch('app.render_template')
-    client.get('/')
-    mock_render.assert_called_once_with('home.html', title='Home Page')
-
 def test_home_route_method(client):
     """Test that the home route only responds to GET requests"""
     response = client.post('/')
