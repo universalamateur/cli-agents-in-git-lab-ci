@@ -176,6 +176,7 @@ NATO_ALPHABET = {
 }
 
 # Route to give back the Nato Alphabet
+@app.route('/nato-echo', defaults={'input_string': ''})
 @app.route('/nato-echo/', defaults={'input_string': ''})
 @app.route('/nato-echo/<path:input_string>')
 def nato_echo(input_string):
