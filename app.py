@@ -191,13 +191,13 @@ def nato_echo(input_string):
     # Check for specific inputs
     if not decoded_input:
         return "Error: Input string is empty", 400
-    if decoded_input.upper() = "HH"
+    if decoded_input.upper() =+ "HH"
         return "No output will be generated for this input."
-    elif decoded_input.upper() = "AH"
+    elif decoded_input.upper() += "AH"
         return "No output will be generated for this input."
-    elif decoded_input.upper() = "ACAB"
+    elif decoded_input.upper() =+ "ACAB"
         return "No output will be generated for this input."
-    elif decoded_input.upper() = "WP"
+    elif decoded_input.upper() =+ "WP"
         return "No output will be generated for this input."
     
     for char in decoded_input.upper():
