@@ -106,7 +106,7 @@ artifacts:build-job:
   - echo "Then me at the end"
   artifacts:
     paths:
-    - artifact-text-error.txt
+    - artifact-text.txt
     - artifact-html.html
     expire_in: 1 hour
     expose_as: HTML Report in MR
