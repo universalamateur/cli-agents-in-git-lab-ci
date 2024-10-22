@@ -131,3 +131,5 @@ def test_specific_input_hh(client):
 #     rv = client.post('/submit-contact-form', data={ 'name': 'Test User', 'email': 'test@example.com', 'message': xss_payload })
 #     assert rv.status_code == 200 
 #     assert xss_payload.encode() in rv.data
+
+# demo-token-placeholder
