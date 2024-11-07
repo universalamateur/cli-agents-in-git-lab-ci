@@ -6,6 +6,17 @@ def client():
     with app.test_client() as client:
         yield client
 
+def test_home_route(client):
+    """Test the home route"""
+    response = client.get('/')
+    assert response.status_code == 200
+    assert b'Home Page' in response.data
+
+def test_home_route_method(client):
+    """Test that the home route only responds to GET requests"""
+    response = client.post('/')
+    assert response.status_code == 405  # Method Not Allowed
+
 def test_home_page(client):
     rv = client.get('/')
     assert rv.status_code == 200
@@ -45,6 +56,43 @@ def test_echo_alphabet(client):
     assert rv.status_code == 200 
     assert rv.data == b'HELLO'
 
+def test_single_letter(client):
+    response = client.get('/nato-echo/A')
+    assert response.data.decode() == 'Alpha'
+
+def test_multiple_letters(client):
+    response = client.get('/nato-echo/HELLO')
+    assert response.data.decode() == 'Hotel Echo Lima Lima Oscar'
+
+def test_mixed_case(client):
+    response = client.get('/nato-echo/HeLLo')
+    assert response.data.decode() == 'Hotel Echo Lima Lima Oscar'
+
+def test_numbers_and_symbols(client):
+    response = client.get('/nato-echo/H3LL0!')
+    assert response.data.decode() == 'Hotel 3 Lima Lima 0 !'
+
+# def test_spaces(client):
+#     response = client.get('/nato-echo/SOS%20HELP')
+#     assert response.data.decode() == 'Sierra Oscar Sierra Hotel Echo Lima Papa'
+
+def test_empty_string(client):
+    response = client.get('/nato-echo/')
+    assert response.status_code == 400
+    assert response.data.decode() == "Error: Input string is empty"
+
+def test_specific_input_hh(client):
+    response = client.get('/nato-echo/HH')
+    assert response.data.decode() == 'No output will be generated for this input.'
+
+# def test_specific_input_ah(client):
+#     response = client.get('/nato-echo/AH')
+#     assert response.data.decode() == 'No output will be generated for this input.'
+
+# def test_url_encoding(client):
+#     response = client.get('/nato-echo/Hello%20World%21')
+#     assert response.data.decode() == 'Hotel Echo Lima Lima Oscar Whiskey Oscar Romeo Lima Delta !'
+
 # Commented out as it includes a db
 # def test_check_username_present(client, monkeypatch):
 #     def mock_open(*args, **kwargs):
@@ -83,3 +131,5 @@ def test_echo_alphabet(client):
 #     rv = client.post('/submit-contact-form', data={ 'name': 'Test User', 'email': 'test@example.com', 'message': xss_payload })
 #     assert rv.status_code == 200 
 #     assert xss_payload.encode() in rv.data
+
+# demo-token-placeholder

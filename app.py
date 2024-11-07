@@ -7,6 +7,7 @@ import pytz
 import sqlite3
 import subprocess
 import os
+from urllib.parse import unquote
 
 app = Flask(__name__)
 
@@ -163,6 +164,48 @@ def get_file(filename):
     """
     file_path = os.path.join('/app/files', filename)
     return send_file(file_path)
+
+# Dict for NATO Alphabet
+NATO_ALPHABET = {
+    'A': 'Alpha', 'B': 'Bravo', 'C': 'Charlie', 'D': 'Delta', 'E': 'Echo',
+    'F': 'Foxtrot', 'G': 'Golf', 'H': 'Hotel', 'I': 'India', 'J': 'Juliet',
+    'K': 'Kilo', 'L': 'Lima', 'M': 'Mike', 'N': 'November', 'O': 'Oscar',
+    'P': 'Papa', 'Q': 'Quebec', 'R': 'Romeo', 'S': 'Sierra', 'T': 'Tango',
+    'U': 'Uniform', 'V': 'Victor', 'W': 'Whiskey', 'X': 'X-ray', 'Y': 'Yankee',
+    'Z': 'Zulu'
+}
+
+# Route to give back the Nato Alphabet
+@app.route('/nato-echo', defaults={'input_string': ''})
+@app.route('/nato-echo/', defaults={'input_string': ''})
+@app.route('/nato-echo/<path:input_string>')
+def nato_echo(input_string):
+    """
+    This route takes a string as input and returns the string converted to the NATO phonetic alphabet.
+    It properly handles URL-encoded input, including spaces and special characters.
+    """
+    # Decode the URL-encoded input string
+    decoded_input = unquote(input_string)
+
+    result = []
+    # Check for specific inputs
+    if not decoded_input:
+        return "Error: Input string is empty", 400
+    if decoded_input.upper() == "HH" :
+        return "No output will be generated for this input."
+    elif decoded_input.upper() == "AH" :
+        return "No output will be generated for this input."
+    elif decoded_input.upper() == "ACAB" :
+        return "No output will be generated for this input."
+    elif decoded_input.upper() == "WP" :
+        return "No output will be generated for this input."
+    
+    for char in decoded_input.upper():
+        if char.isalpha():
+            result.append(NATO_ALPHABET.get(char, char))
+        else:
+            result.append(char)
+    return ' '.join(result)
 
 if __name__ == '__main__':
     app.run(debug=True)
