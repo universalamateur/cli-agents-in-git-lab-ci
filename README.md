@@ -8,6 +8,7 @@ This project demonstrates the end-to-end lifecycle of a cloud-native application
 
 1. Git Clone this repo
 1. virtual enviroment `python3 -m venv ./.venv`
+1. Activate Vene `source ./.venv/bin/activate`
 1. Install reqs `./.venv/bin/python3 -m  pip install -r requirements.txt`
 1. run app `./.venv/bin/python3 -m flask run`
 1. install tests `./.venv/bin/python3 -m pip install pytest pytest-cov`
