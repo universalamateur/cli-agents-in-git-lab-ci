@@ -1,6 +1,18 @@
 #Default Image
 image: bash:5.2.26-alpine3.19
 
+variables:
+  HOST_NAME:
+    description: Select a host name to deploy
+    value: web-dev-01
+    options:
+      - web-dev-01
+      - web-dev-02
+      - web-dev-03
+      - web-prod-01
+      - web-prod-02
+      - web-prod-03
+
 # Including Code Quality and advanced SAST
 # SAST customization: https://docs.gitlab.com/ee/user/application_security/sast/#customizing-the-sast-settings
 include:
