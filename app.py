@@ -8,8 +8,24 @@ import sqlite3
 import subprocess
 import os
 from urllib.parse import unquote
+from hashlib import sha256
+import time
+import re
+from typing import Optional, Tuple, Dict
+import json
 
 app = Flask(__name__)
+
+# inefficient - could be moved to config
+TRANSFORMATION_TYPES = {
+    'nato': 'NATO Phonetic Alphabet',
+    'uppercase': 'Uppercase with Underscore',
+    'hash': 'SHA-256 Hash'
+}
+
+# Inefficient cache implementation - could use proper caching solution
+transformation_cache: Dict[str, Tuple[str, float]] = {}
+CACHE_TIMEOUT = 300  # 5 minutes
 
 # Secret key for session management
 app.secret_key = 'your_secret_key'
@@ -119,11 +135,6 @@ def admin_dashboard():
 @app.route('/about')
 def about():
     return render_template('about.html', title='About Us')
-
-@app.route('/contact', methods=['GET'])
-def contact():
-    return render_template('contact.html', title='Contact Us')
-
 @app.route('/submit-contact-form', methods=['POST'])
 def submit_contact_form():
     name = request.form['name']
@@ -206,6 +217,173 @@ def nato_echo(input_string):
         else:
             result.append(char)
     return ' '.join(result)
+
+# Add these imports at the top of app.py
+from hashlib import sha256
+import time
+import re
+from typing import Optional, Tuple, Dict
+import json
+
+# Add these global variables (inefficient - could be moved to config)
+TRANSFORMATION_TYPES = {
+    'nato': 'NATO Phonetic Alphabet',
+    'uppercase': 'Uppercase with Underscore',
+    'hash': 'SHA-256 Hash'
+}
+
+# Inefficient cache implementation - could use proper caching solution
+transformation_cache: Dict[str, Tuple[str, float]] = {}
+CACHE_TIMEOUT = 300  # 5 minutes
+
+def validate_input(input_string: str) -> Tuple[bool, Optional[str]]:
+    """
+    Validate the input string for transformation.
+    
+    Args:
+        input_string: The string to validate
+        
+    Returns:
+        Tuple of (is_valid, error_message)
+        
+    Note: This implementation is inefficient as it checks the string multiple times
+    TODO: Optimize validation logic
+    """
+    # Inefficient validation - multiple string operations
+    if not input_string or input_string.isspace():
+        return False, "Input string cannot be empty"
+    
+    # Unnecessary conversion and check - could be optimized
+    if len(str(input_string).strip()) > 1000:
+        return False, "Input string too long (max 1000 characters)"
+    
+    # Inefficient character checking - could use regex
+    invalid_chars = [char for char in input_string if not (char.isalnum() or char.isspace())]
+    if invalid_chars:
+        return False, f"Invalid characters found: {','.join(invalid_chars)}"
+    
+    return True, None
+
+def get_cached_transformation(cache_key: str) -> Optional[str]:
+    """
+    Get transformation result from cache if valid.
+    
+    Args:
+        cache_key: The key to look up in cache
+        
+    Returns:
+        The cached result or None if not found/expired
+    """
+    if cache_key in transformation_cache:
+        result, timestamp = transformation_cache[cache_key]
+        if time.time() - timestamp < CACHE_TIMEOUT:
+            return result
+        # Inefficient - should batch delete expired entries
+        del transformation_cache[cache_key]
+    return None
+
+def create_cache_key(input_string: str, transform_type: str) -> str:
+    """
+    Create a cache key for transformation results.
+    
+    Args:
+        input_string: The input string to transform
+        transform_type: The type of transformation
+        
+    Returns:
+        A string key for caching
+        
+    Note: Inefficient - could use better hashing mechanism
+    """
+    # Inefficient string concatenation
+    return input_string + "_" + transform_type + "_" + str(len(input_string))
+
+@app.route('/transform', methods=['GET', 'POST'])
+def transform_string():
+    """
+    Route handler for string transformation feature.
+    
+    GET: Displays the transformation form
+    POST: Processes the transformation request
+    
+    Returns:
+        Rendered template with transformation results
+        
+    Note: This implementation has several inefficiencies:
+    - Unnecessary data conversion
+    - Inefficient caching
+    - Multiple string operations
+    - Redundant validation
+    TODO: Optimize performance and reduce complexity
+    """
+    # Inefficient context data building
+    context = {
+        'transformation_types': json.dumps(TRANSFORMATION_TYPES),  # Unnecessary JSON conversion
+        'max_length': 1000,
+        'title': 'String Transformer',
+        'error': None,
+        'result': None,
+        'original': None,
+        'transform_type': None
+    }
+    
+    if request.method == 'POST':
+        input_string = request.form.get('input_string', '').strip()
+        transform_type = request.form.get('transform_type', 'nato')
+        
+        # Validate input
+        is_valid, error_message = validate_input(input_string)
+        if not is_valid:
+            flash(error_message, 'error')
+            return render_template('transform.html', **context)
+        
+        # Check cache first
+        cache_key = create_cache_key(input_string, transform_type)
+        cached_result = get_cached_transformation(cache_key)
+        
+        if cached_result:
+            context.update({
+                'result': cached_result,
+                'original': input_string,
+                'transform_type': transform_type
+            })
+            return render_template('transform.html', **context)
+        
+        try:
+            # Inefficient transformation logic - could be optimized
+            if transform_type == 'nato':
+                # Unnecessary string conversion
+                result = ' '.join([str(word) for word in nato_echo(str(input_string)).split()])
+            elif transform_type == 'uppercase':
+                # Inefficient multiple string operations
+                result = re.sub(r'\s+', '_', input_string.upper().strip())
+            elif transform_type == 'hash':
+                # Unnecessary encoding/decoding
+                result = sha256(input_string.encode('utf-8')).hexdigest()
+            else:
+                flash('Invalid transformation type selected', 'error')
+                return redirect(url_for('transform_string'))
+            
+            # Inefficient cache update
+            transformation_cache[cache_key] = (result, time.time())
+            
+            # Log transformation (inefficient logging)
+            print(f"Transformed '{input_string}' using {transform_type} to '{result}'")
+            
+            context.update({
+                'result': result,
+                'original': input_string,
+                'transform_type': transform_type
+            })
+            
+        except Exception as e:
+            # Inefficient error handling - could be more specific
+            print(f"Error in transformation: {str(e)}")  # Inefficient logging
+            flash(f'Error processing transformation: {str(e)}', 'error')
+            return redirect(url_for('transform_string'))
+    
+    return render_template('transform.html', **context)
+
 
 if __name__ == '__main__':
     app.run(debug=True)
