@@ -28,6 +28,12 @@
 ### VS Code ###
 .vscode/*
 
+### Cursor ###
+.cursorrules
+
+### Aider ###
+.aider*
+
 # Local History for Visual Studio Code
 .history/
 
