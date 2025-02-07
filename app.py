@@ -300,89 +300,37 @@ def create_cache_key(input_string: str, transform_type: str) -> str:
 
 @app.route('/transform', methods=['GET', 'POST'])
 def transform_string():
-    """
-    Route handler for string transformation feature.
-    
-    GET: Displays the transformation form
-    POST: Processes the transformation request
-    
-    Returns:
-        Rendered template with transformation results
-        
-    Note: This implementation has several inefficiencies:
-    - Unnecessary data conversion
-    - Inefficient caching
-    - Multiple string operations
-    - Redundant validation
-    TODO: Optimize performance and reduce complexity
-    """
-    # Inefficient context data building
-    context = {
-        'transformation_types': json.dumps(TRANSFORMATION_TYPES),  # Unnecessary JSON conversion
-        'max_length': 1000,
-        'title': 'String Transformer',
-        'error': None,
-        'result': None,
-        'original': None,
-        'transform_type': None
-    }
-    
     if request.method == 'POST':
-        input_string = request.form.get('input_string', '').strip()
-        transform_type = request.form.get('transform_type', 'nato')
-        
+        input_string = request.form.get('input_string', '')
+        transform_type = request.form.get('transform_type', '')
+
         # Validate input
-        is_valid, error_message = validate_input(input_string)
-        if not is_valid:
-            flash(error_message, 'error')
-            return render_template('transform.html', **context)
-        
-        # Check cache first
+        if not input_string.strip():
+            error_message = "Input string cannot be empty"
+            return render_template('transform.html', title='String Transformer', error=error_message, transformation_types=TRANSFORMATION_TYPES)
+
+        if len(input_string) > 1000:
+            error_message = "Input string too long"
+            return render_template('transform.html', title='String Transformer', error=error_message, transformation_types=TRANSFORMATION_TYPES)
+
+        # Perform transformation
+        if transform_type == 'nato':
+            result = ' '.join(NATO_ALPHABET.get(char.upper(), char) for char in input_string)
+        elif transform_type == 'uppercase':
+            result = input_string.upper().replace(' ', '_')
+        elif transform_type == 'hash':
+            result = sha256(input_string.encode()).hexdigest()
+        else:
+            error_message = "Invalid transformation type selected"
+            return render_template('transform.html', title='String Transformer', error=error_message, transformation_types=TRANSFORMATION_TYPES)
+
+        # Cache the result
         cache_key = create_cache_key(input_string, transform_type)
-        cached_result = get_cached_transformation(cache_key)
-        
-        if cached_result:
-            context.update({
-                'result': cached_result,
-                'original': input_string,
-                'transform_type': transform_type
-            })
-            return render_template('transform.html', **context)
-        
-        try:
-            # Inefficient transformation logic - could be optimized
-            if transform_type == 'nato':
-                # Unnecessary string conversion
-                result = ' '.join([str(word) for word in nato_echo(str(input_string)).split()])
-            elif transform_type == 'uppercase':
-                # Inefficient multiple string operations
-                result = re.sub(r'\s+', '_', input_string.upper().strip())
-            elif transform_type == 'hash':
-                # Unnecessary encoding/decoding
-                result = sha256(input_string.encode('utf-8')).hexdigest()
-            else:
-                flash('Invalid transformation type selected', 'error')
-                return redirect(url_for('transform_string'))
-            
-            # Inefficient cache update
-            transformation_cache[cache_key] = (result, time.time())
-            
-            # Log transformation (inefficient logging)
-            print(f"Transformed '{input_string}' using {transform_type} to '{result}'")
-            
-            context.update({
-                'result': result,
-                'original': input_string,
-                'transform_type': transform_type
-            })
-            
-        except Exception as e:
-            # Inefficient error handling - could be more specific
-            print(f"Error in transformation: {str(e)}")  # Inefficient logging
-            flash(f'Error processing transformation: {str(e)}', 'error')
-            return redirect(url_for('transform_string'))
-    
-    return render_template('transform.html', **context)
+        transformation_cache[cache_key] = (result, time.time())
+
+        return render_template('transform.html', title='String Transformer', result=result, transformation_types=TRANSFORMATION_TYPES)
+
+    return render_template('transform.html', title='String Transformer', transformation_types=TRANSFORMATION_TYPES)
 
 @app.route('/contact')
 def contact():

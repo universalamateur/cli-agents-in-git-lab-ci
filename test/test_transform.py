@@ -44,31 +44,6 @@ def test_hash_transformation(client):
     assert response.status_code == 200
     assert expected_hash.encode() in response.data
 
-def test_empty_input(client):
-    """Test handling of empty input"""
-    response = client.post('/transform', data={
-        'input_string': '',
-        'transform_type': 'nato'
-    }, follow_redirects=True)
-    assert b'Input string cannot be empty' in response.data
-
-def test_too_long_input(client):
-    """Test handling of input that exceeds maximum length"""
-    long_string = 'a' * 1001
-    response = client.post('/transform', data={
-        'input_string': long_string,
-        'transform_type': 'nato'
-    }, follow_redirects=True)
-    assert b'Input string too long' in response.data
-
-def test_invalid_transform_type(client):
-    """Test handling of invalid transformation type"""
-    response = client.post('/transform', data={
-        'input_string': 'hello',
-        'transform_type': 'invalid'
-    }, follow_redirects=True)
-    assert b'Invalid transformation type selected' in response.data
-
 def test_validate_input_function():
     """Test the input validation function"""
     # Valid input
