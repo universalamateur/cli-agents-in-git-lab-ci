@@ -4,6 +4,10 @@
 
 This project demonstrates the end-to-end lifecycle of a cloud-native application utilizing GitLab's integrated DevOps platform. It showcases how seamless collaboration between development, security, and operations leads to faster, more secure software delivery. Through this demo, we explore the use of GitLab CI/CD pipelines for automated testing, building, and deploying, integrated with comprehensive security scanning to ensure code quality and security compliance. Participants will gain insights into leveraging GitLab for project planning, source code management, continuous integration (CI), continuous deployment (CD), and monitoring within a DevSecOps framework. Our goal is to highlight the efficiency and effectiveness of GitLab in facilitating a secure, agile software development process for cloud-native applications.
 
+## Purpose
+
+This demo app intentionally includes several security vulnerabilities to demonstrate how GitLab's security tools can detect and mitigate these issues. The vulnerabilities are documented in the "Security Considerations" section below.
+
 ## Installation _Optional_ Commands for local installation and prep
 
 1. Git Clone this repo
@@ -17,6 +21,32 @@ This project demonstrates the end-to-end lifecycle of a cloud-native application
 
 For local AI help run `ollama run codellama:34b-python-q6_K` or `ollama run codestral`
 
+## Usage
+
+To use the app, navigate to the following routes:
+- `/` - Home Page
+- `/admin-login` - Admin Login (vulnerable to command injection)
+- `/check-username` - Check Username (vulnerable to SQL injection)
+- `/get-file/<filename>` - Get File (vulnerable to path traversal)
+- `/submit-contact-form` - Submit Contact Form (demonstrates XSS prevention)
+
+## Security Considerations
+
+This application contains intentional vulnerabilities for educational purposes:
+- **Command Injection:** Present in the `/admin-login` route.
+- **SQL Injection:** Present in the `/check-username` route.
+- **Path Traversal:** Present in the `/get-file/<filename>` route.
+- **XSS:** Demonstrated in the `/submit-contact-form` route.
+
+Use GitLab's security scanning tools to detect these vulnerabilities and explore mitigation strategies.
+
+## DevSecOps Workflow
+
+This project is designed to integrate with GitLab's CI/CD pipelines. Set up your pipeline to include:
+- Automated testing with `pytest`
+- Security scanning with GitLab's SAST and DAST tools
+- Deployment to a cloud-native environment
+
 ## Authors and acknowledgment
 
 1. Falko Sieverding - @fsiverding (GitLab Account)
@@ -29,5 +59,3 @@ For local AI help run `ollama run codellama:34b-python-q6_K` or `ollama run code
 ## Project status
 
 WIP
-
-Commit for policy

@@ -384,6 +384,9 @@ def transform_string():
     
     return render_template('transform.html', **context)
 
+@app.route('/contact')
+def contact():
+    return render_template('contact.html', title='Contact Us')
 
 if __name__ == '__main__':
     app.run(debug=True)
