@@ -4,7 +4,8 @@ image: bash:5.2.26-alpine3.19
 # Including Code Quality and advanced SAST
 # SAST customization: https://docs.gitlab.com/ee/user/application_security/sast/#customizing-the-sast-settings
 include:
-  - template: Jobs/Code-Quality.gitlab-ci.yml
+#  - template: Jobs/Code-Quality.gitlab-ci.yml
+  - template: Jobs/Container-Scanning.gitlab-ci.yml
   - template: Jobs/SAST.gitlab-ci.yml
   - rules:
       - if: $CI_PIPELINE_SOURCE != "web" && $MANUAL_PIPELINE_TYPE == "None"
@@ -23,8 +24,8 @@ include:
       stage : '❄️ Security'
 
 # Overwriting Stage for Code Quality
-code_quality:
-  stage: '🚂 test'
+#code_quality:
+#  stage: '🚂 test'
 
 # Overwriting Stage for SAST
 sast:
