@@ -27,6 +27,11 @@ include:
 #code_quality:
 #  stage: '🚂 test'
 
+# Overwriting Stage for CS
+container_scanning:
+  stage: '❄️ Security'
+
+
 # Overwriting Stage for SAST
 sast:
   stage: '❄️ Security'
