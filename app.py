@@ -47,6 +47,31 @@ def home():
 
 @app.route('/admin-login', methods=['GET', 'POST'])
 def admin_login():
+    """
+    Handle admin login functionality.
+    
+    This route:
+    1. Displays the login form on GET requests
+    2. Processes login credentials on POST requests
+    
+    SECURITY VULNERABILITY: This function intentionally contains a command injection
+    vulnerability in how it validates credentials using system commands.
+    
+    On POST:
+    - Takes username and password from form submission
+    - Uses system command to check credentials (vulnerable to command injection)
+    - Redirects to admin dashboard if credentials are valid
+    - Shows error message if credentials are invalid or system error occurs
+    
+    Returns:
+        For GET: Rendered admin login template
+        For POST: Redirect to either admin dashboard or back to login page
+    
+    Note for testing:
+    - This function is tested using mock patching for subprocess.check_output
+      to avoid actual command execution in tests
+    - The flash function is also mocked to verify error messages
+    """
     if request.method == 'POST':
         # Retrieve submitted username and password
         submitted_username = request.form['username']
@@ -108,6 +133,31 @@ def admin_login_pre():
 # Vulnerable route with SQL injection
 @app.route('/check-username', methods=['GET', 'POST'])
 def check_username():
+    """
+    Handle username checking functionality.
+    
+    This route:
+    1. Displays a form to input a username on GET requests
+    2. Checks if the username exists in the database on POST requests
+    
+    SECURITY VULNERABILITY: This function intentionally contains an SQL injection
+    vulnerability in how it builds the database query.
+    
+    On POST:
+    - Takes username from form submission
+    - Creates a SQL query by direct string interpolation (vulnerable to SQL injection)
+    - Connects to the database and executes the query
+    - Returns a message indicating whether the username was found
+    
+    Returns:
+        For GET: Rendered template with username check form
+        For POST: String response with search result
+    
+    Note for testing:
+    - This function is tested using mock patching for sqlite3.connect
+      to avoid actual database access in tests
+    - The template rendering is also mocked in tests
+    """
     if request.method == 'POST':
         username = request.form['username']
         
@@ -170,9 +220,28 @@ def echo_alphabet(input_string):
 @app.route('/get-file/<path:filename>')
 def get_file(filename):
     """
-    This route takes a filename as input and returns the file content.
-    It is vulnerable to path traversal attacks.
+    Serve a file from the server's file system.
+    
+    This route takes a filename as input parameter and returns the file's content
+    by joining it with a base directory.
+    
+    SECURITY VULNERABILITY: This function intentionally contains a path traversal
+    vulnerability by not properly validating or sanitizing the filename parameter.
+    
+    Args:
+        filename: The path to the file, relative to the base directory
+        
+    Returns:
+        The file content using Flask's send_file function
+        
+    Note for testing:
+    - This function is tested using mock patching for os.path.join and send_file
+      to avoid actual file system access in tests
+    - The function should be a target for security testing to detect path traversal
     """
+    # Vulnerability: No validation or sanitation of user input
+    # Attackers can use relative paths like '../../../etc/passwd' to access
+    # files outside the intended directory
     file_path = os.path.join('/app/files', filename)
     return send_file(file_path)
 
@@ -266,19 +335,31 @@ def validate_input(input_string: str) -> Tuple[bool, Optional[str]]:
 
 def get_cached_transformation(cache_key: str) -> Optional[str]:
     """
-    Get transformation result from cache if valid.
+    Get transformation result from cache if valid and not expired.
+    
+    This function checks if a given key exists in the cache and returns
+    the cached result if it's still valid (hasn't expired). If the entry
+    has expired, it removes it from the cache.
     
     Args:
         cache_key: The key to look up in cache
         
     Returns:
         The cached result or None if not found/expired
+        
+    Note for testing:
+    - This function is directly tested by manipulating the global cache
+      and checking expiration behavior
+    - Tests create entries with known timestamps to verify expiration
+    - The global transformation_cache is manipulated in tests as a side effect
     """
     if cache_key in transformation_cache:
         result, timestamp = transformation_cache[cache_key]
+        # Check if the entry is still valid (not expired)
         if time.time() - timestamp < CACHE_TIMEOUT:
             return result
         # Inefficient - should batch delete expired entries
+        # This is where we clean up expired entries when we encounter them
         del transformation_cache[cache_key]
     return None
 
