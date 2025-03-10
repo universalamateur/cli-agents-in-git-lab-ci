@@ -6,6 +6,8 @@ image: bash:5.2.26-alpine3.19
 include:
   - template: Jobs/Code-Quality.gitlab-ci.yml
   - template: Jobs/SAST.gitlab-ci.yml
+  - template: Jobs/Container-Scanning.gitlab-ci.yml
+  - template: Jobs/Dependency-Scanning.gitlab-ci.yml
   - rules:
       - if: $CI_PIPELINE_SOURCE != "web" && $MANUAL_PIPELINE_TYPE == "None"
     local: .gitlab/ci/none.yml

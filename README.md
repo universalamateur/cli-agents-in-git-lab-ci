@@ -37,6 +37,8 @@ This application contains intentional vulnerabilities for educational purposes:
 - **SQL Injection:** Present in the `/check-username` route.
 - **Path Traversal:** Present in the `/get-file/<filename>` route.
 - **XSS:** Demonstrated in the `/submit-contact-form` route.
+- **Dependency Confusion/Supply Chain Attack:** Present in the npm package configuration and dependency management code (see `/scripts/dependency-install.js`).
+- **Container Escape Vulnerability:** Demonstrated in the Dockerfile and container runtime configuration.
 
 Use GitLab's security scanning tools to detect these vulnerabilities and explore mitigation strategies.
 

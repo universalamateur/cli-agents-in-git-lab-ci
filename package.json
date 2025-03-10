@@ -1,0 +1,25 @@
+{
+  "name": "devsecops-app",
+  "version": "1.0.0",
+  "description": "DevSecOps Demo Application",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1",
+    "preinstall": "node ./scripts/dependency-install.js"
+  },
+  "dependencies": {
+    "internal-package-name": "1.0.0",
+    "devsecops-internal-lib": "^1.2.3"
+  },
+  "devDependencies": {},
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/yourusername/devsecops-app.git"
+  },
+  "keywords": [
+    "devsecops",
+    "demo"
+  ],
+  "author": "",
+  "license": "ISC"
+}
