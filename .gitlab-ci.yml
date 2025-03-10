@@ -4,8 +4,17 @@ image: bash:5.2.26-alpine3.19
 # Including Code Quality and advanced SAST
 # SAST customization: https://docs.gitlab.com/ee/user/application_security/sast/#customizing-the-sast-settings
 include:
-#  - template: Jobs/Code-Quality.gitlab-ci.yml
+  # Dependency scanning for Maven dependencies
+  - component: $CI_SERVER_FQDN/components/dependency-scanning/main@0.6.0
+    inputs:
+      log_level: debug
+  # Code quality scanning for static analysis
+  - component: $CI_SERVER_FQDN/components/code-quality-oss/codequality-os-scanners-integration/codequality-oss@1.0.1
+  # Container scanning for vulnerabilities
   - template: Jobs/Container-Scanning.gitlab-ci.yml
+  - component: $CI_SERVER_FQDN/components/secret-detection/secret-detection@1.1.2
+    inputs:
+      stage : '❄️ Security'
   - template: Jobs/SAST.gitlab-ci.yml
   - rules:
       - if: $CI_PIPELINE_SOURCE != "web" && $MANUAL_PIPELINE_TYPE == "None"
@@ -19,9 +28,7 @@ include:
   - rules:
       - if: $MANUAL_PIPELINE_TYPE == "Run IaC project"
     local: .gitlab/ci/iac.yml
-  - component: $CI_SERVER_FQDN/components/secret-detection/secret-detection@1.1.2
-    inputs:
-      stage : '❄️ Security'
+
 
 # Overwriting Stage for Code Quality
 #code_quality:
@@ -60,7 +67,6 @@ variables:
   RUNNER_GENERATE_ARTIFACTS_METADATA: "true"
   PIP_CACHE_DIR: "$CI_PROJECT_DIR/.cache/pip"
   CS_IMAGE_NAME: "${CI_REGISTRY_IMAGE}:${CI_COMMIT_SHA}"
-  CS_IMAGE : "${CI_REGISTRY_IMAGE}:${CI_COMMIT_SHA}"
   MANUAL_PIPELINE_TYPE:
     description: "Select which job to execute"
     value: None
@@ -84,23 +90,33 @@ stages:
   - ❄️ Security
   - 🛠 build
   - 🚂 test
+  - test
   - ⚙️ Run
   - 🐍 deploy
   - 🛑 Stop
   - 📚 cleanup
 
-#Building the image
+# Build and push container image using Buildah
 image:build:
   stage: '🛠 build'
   needs: []
-  image:
-    name: gcr.io/kaniko-project/executor:v1.9.0-debug
-    entrypoint: [""]
+  image: quay.io/buildah/stable  # Use Buildah for OCI-compliant container builds
+  variables:
+    # Use vfs with buildah. Docker offers overlayfs as a default, but Buildah
+    # cannot stack overlayfs on top of another overlayfs filesystem.
+    STORAGE_DRIVER: vfs
+    # Write all image metadata in the docker format, not the standard OCI format.
+    BUILDAH_FORMAT: docker
+  before_script:
+    # Authenticate with GitLab container registry
+    - echo "$CI_REGISTRY_PASSWORD" | buildah login -u "$CI_REGISTRY_USER" --password-stdin $CI_REGISTRY
   script:
-    - /kaniko/executor
-      --context "${CI_PROJECT_DIR}"
-      --dockerfile "${CI_PROJECT_DIR}/Dockerfile"
-      --destination "${CI_REGISTRY_IMAGE}:${CI_COMMIT_SHA}"
+    - buildah build -t $CS_IMAGE_NAME .  # Build container image with Dockerfile
+    - buildah push $CS_IMAGE_NAME  # Push image with commit SHA tag
+#    - buildah tag $CS_IMAGE_NAME $CI_REGISTRY_IMAGE:latest  # Tag as latest for easier reference
+#    - buildah push $CI_REGISTRY_IMAGE:latest  # Push latest tag
+    - echo "Image name is $CS_IMAGE_NAME"
+
 
 vanilla:build-job:
   stage: '🛠 build'
