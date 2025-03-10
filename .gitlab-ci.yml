@@ -37,6 +37,8 @@ include:
 # Overwriting Stage for CS
 container_scanning:
   stage: '❄️ Security'
+  variables:
+    CS_IMAGE: $CS_IMAGE_NAME
 
 
 # Overwriting Stage for SAST
