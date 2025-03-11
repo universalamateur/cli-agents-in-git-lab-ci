@@ -4,7 +4,7 @@ image: bash:5.2.26-alpine3.19
 # Including Code Quality and advanced SAST
 # SAST customization: https://docs.gitlab.com/ee/user/application_security/sast/#customizing-the-sast-settings
 include:
-  # Dependency scanning for Maven dependencies
+  # Dependency scanning
   - component: $CI_SERVER_FQDN/components/dependency-scanning/main@0.6.0
     inputs:
       log_level: debug
@@ -12,9 +12,11 @@ include:
   - component: $CI_SERVER_FQDN/components/code-quality-oss/codequality-os-scanners-integration/codequality-oss@1.0.1
   # Container scanning for vulnerabilities
   - template: Jobs/Container-Scanning.gitlab-ci.yml
+  # Secret in Pipeline scanning
   - component: $CI_SERVER_FQDN/components/secret-detection/secret-detection@1.1.2
     inputs:
       stage : '❄️ Security'
+  # SAST in Pipeline scanning
   - template: Jobs/SAST.gitlab-ci.yml
   - rules:
       - if: $CI_PIPELINE_SOURCE != "web" && $MANUAL_PIPELINE_TYPE == "None"
@@ -29,10 +31,6 @@ include:
       - if: $MANUAL_PIPELINE_TYPE == "Run IaC project"
     local: .gitlab/ci/iac.yml
 
-
-# Overwriting Stage for Code Quality
-#code_quality:
-#  stage: '🚂 test'
 
 # Overwriting Stage for CS
 container_scanning:
