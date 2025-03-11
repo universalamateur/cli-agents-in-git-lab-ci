@@ -75,6 +75,10 @@ container_scanning:
     CS_IMAGE: $CS_IMAGE_NAME
   needs: [image:build]
 
+# Overwriting Stage for Dep Scan
+dependency-scanning:
+  stage: '❄️ Security'
+  needs: [vanilla:build-job]
 
 # Overwriting Stage for SAST
 sast:
