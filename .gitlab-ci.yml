@@ -41,9 +41,10 @@ stages:
 # SAST customization: https://docs.gitlab.com/ee/user/application_security/sast/#customizing-the-sast-settings
 include:
   # Dependency scanning
-  - component: $CI_SERVER_FQDN/components/dependency-scanning/main@0.6.0
-    inputs:
-      log_level: debug
+  #- component: $CI_SERVER_FQDN/components/dependency-scanning/main@0.6.0
+  #  inputs:
+  #    log_level: debug
+  - template: Jobs/Dependency-Scanning.gitlab-ci.yml
   # Code quality scanning for static analysis
   - component: $CI_SERVER_FQDN/components/code-quality-oss/codequality-os-scanners-integration/codequality-oss@1.0.1
   # Container scanning for vulnerabilities
@@ -76,9 +77,9 @@ container_scanning:
   needs: [image:build]
 
 # Overwriting Stage for Dep Scan
-dependency-scanning:
+gemnasium-dependency_scanning:
   stage: '❄️ Security'
-  needs: [vanilla:build-job]
+  dependencies: [vanilla:build-job]
 
 # Overwriting Stage for SAST
 sast:
