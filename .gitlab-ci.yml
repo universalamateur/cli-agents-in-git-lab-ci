@@ -46,7 +46,7 @@ include:
   #    log_level: debug
   - template: Jobs/Dependency-Scanning.gitlab-ci.yml
   # Code quality scanning for static analysis
-  - component: $CI_SERVER_FQDN/components/code-quality-oss/codequality-os-scanners-integration/codequality-oss@1.0.1
+  - component: $CI_SERVER_FQDN/components/code-quality-oss/codequality-os-scanners-integration/pylint@1.0.1
   # Container scanning for vulnerabilities
   - template: Jobs/Container-Scanning.gitlab-ci.yml
   # Secret in Pipeline scanning
