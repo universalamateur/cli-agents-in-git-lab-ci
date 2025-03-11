@@ -1,6 +1,42 @@
 #Default Image
 image: bash:5.2.26-alpine3.19
 
+#Global variables
+variables:
+  SECURE_LOG_LEVEL: debug
+  RUNNER_GENERATE_ARTIFACTS_METADATA: "true"
+  PIP_CACHE_DIR: "$CI_PROJECT_DIR/.cache/pip"
+  CS_IMAGE_NAME: "${CI_REGISTRY_IMAGE}:${CI_COMMIT_SHA}"
+  GITLAB_ADVANCED_SAST_ENABLED: 'true'
+  MANUAL_PIPELINE_TYPE:
+    description: "Select which job to execute"
+    value: None
+    options:
+      - None
+      - Deploy to production
+      - Refresh tokens
+      - Run IaC project
+  HOST_NAME:
+    description: Select a host name to deploy
+    value: web-dev-01
+    options:
+      - web-dev-01
+      - web-dev-02
+      - web-dev-03
+      - web-prod-01
+      - web-prod-02
+      - web-prod-03
+
+stages:
+  - 🛠 build
+  - ❄️ Security
+  - 🚂 test
+  - test
+  - ⚙️ Run
+  - 🐍 deploy
+  - 🛑 Stop
+  - 📚 cleanup
+
 # Including Code Quality and advanced SAST
 # SAST customization: https://docs.gitlab.com/ee/user/application_security/sast/#customizing-the-sast-settings
 include:
@@ -37,64 +73,13 @@ container_scanning:
   stage: '❄️ Security'
   variables:
     CS_IMAGE: $CS_IMAGE_NAME
+  needs: [image:build]
 
 
 # Overwriting Stage for SAST
 sast:
   stage: '❄️ Security'
-
-# Adding Advanced SAST
-gitlab-advanced-sast:
-  extends: .sast-analyzer
-  image:
-    name: "$SAST_ANALYZER_IMAGE"
-  variables:
-    SEARCH_MAX_DEPTH: 20
-    SAST_ANALYZER_IMAGE_TAG: 0
-    SAST_ANALYZER_IMAGE: "$SECURE_ANALYZERS_PREFIX/gitlab-advanced-sast:$SAST_ANALYZER_IMAGE_TAG$SAST_IMAGE_SUFFIX"
-  rules:
-    - if: $SAST_DISABLED == 'true' || $SAST_DISABLED == '1'
-      when: never
-    - if: $SAST_EXCLUDED_ANALYZERS =~ /gitlab-advanced-sast/
-      when: never
-    - if: $CI_COMMIT_BRANCH
-      exists:
-        - '**/*.py'
-
-#Global variables
-variables:
-  SECURE_LOG_LEVEL: debug
-  RUNNER_GENERATE_ARTIFACTS_METADATA: "true"
-  PIP_CACHE_DIR: "$CI_PROJECT_DIR/.cache/pip"
-  CS_IMAGE_NAME: "${CI_REGISTRY_IMAGE}:${CI_COMMIT_SHA}"
-  MANUAL_PIPELINE_TYPE:
-    description: "Select which job to execute"
-    value: None
-    options:
-      - None
-      - Deploy to production
-      - Refresh tokens
-      - Run IaC project
-  HOST_NAME:
-    description: Select a host name to deploy
-    value: web-dev-01
-    options:
-      - web-dev-01
-      - web-dev-02
-      - web-dev-03
-      - web-prod-01
-      - web-prod-02
-      - web-prod-03
-
-stages:
-  - ❄️ Security
-  - 🛠 build
-  - 🚂 test
-  - test
-  - ⚙️ Run
-  - 🐍 deploy
-  - 🛑 Stop
-  - 📚 cleanup
+  needs: []
 
 # Build and push container image using Buildah
 image:build:
@@ -121,8 +106,15 @@ image:build:
 vanilla:build-job:
   stage: '🛠 build'
   needs: []
+  image: "python:latest"
   script:
-  - echo "Hello, $GITLAB_USER_LOGIN!"
+    - "pip install -r requirements.txt"
+    - "pip install pipdeptree"
+    - "pipdeptree --json > pipdeptree.json"
+  artifacts:
+    when: on_success
+    access: developer
+    paths: ["**/pipdeptree.json"]
 
 artifacts:build-job:
   stage: '🛠 build'
