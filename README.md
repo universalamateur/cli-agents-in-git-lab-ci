@@ -61,5 +61,3 @@ This project is designed to integrate with GitLab's CI/CD pipelines. Set up your
 ## Project status
 
 WIP
-
-Test Commit with GitPod
