@@ -4,7 +4,7 @@ stages:
 just-a-job:
   stage: api-validation
   needs: []
-  before_script:
+  script:
     - echo "Job"
 
 api-validation-job:

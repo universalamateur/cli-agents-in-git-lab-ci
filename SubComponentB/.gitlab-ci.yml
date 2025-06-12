@@ -4,7 +4,7 @@ stages:
 just-a-job:
   stage: data-processing
   needs: []
-  before_script:
+  script:
     - echo "Job"
 
 data-processing-job:
