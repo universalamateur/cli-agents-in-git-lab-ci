@@ -1,7 +1,7 @@
 stages:
   - data-processing
 
-processing-job:
+just-a-job:
   stage: data-processing
   needs: []
   before_script:
