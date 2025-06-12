@@ -1,3 +1,9 @@
+spec:
+  inputs:
+    environment:
+      default: production
+---
+
 #Default Image
 image: bash:5.2.26-alpine3.19
 
