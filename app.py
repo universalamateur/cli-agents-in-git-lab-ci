@@ -1,4 +1,10 @@
 #!/usr/bin/env python3
+"""
+DevSecOps Demo Application
+
+Flask-based web application demonstrating security vulnerabilities for educational purposes.
+Includes intentional vulnerabilities for GitLab security scanning demonstrations.
+"""
 
 import datetime
 import os
@@ -35,6 +41,7 @@ app.secret_key = 'your_secret_key'
 
 # Database initialization
 def init_db():
+    """Initialize the SQLite database with users table."""
     conn = sqlite3.connect('users.db')
     c = conn.cursor()
     c.execute('''CREATE TABLE IF NOT EXISTS users
@@ -48,6 +55,7 @@ init_db()
 
 @app.route('/')
 def home():
+    """Render the home page."""
     return render_template('home.html', title='Home Page')
 
 
@@ -100,16 +108,15 @@ def admin_login():
             if authenticated:
                 flash('Login successful.', 'success')
                 return redirect(url_for('admin_dashboard'))
-            else:
-                flash('Invalid username or password.', 'danger')
 
-        except Exception:
+            flash('Invalid username or password.', 'danger')
+
+        except (FileNotFoundError, IOError, OSError):
             flash('Authentication system error.', 'danger')
 
         return redirect(url_for('admin_login'))
 
     return render_template('admin_login.html')
-
 
 
 # Create a route which multiplies two integers and gives back the result
@@ -130,7 +137,6 @@ def multiply_numbers(num1, num2):
     """
     result = num1 * num2
     return f"The product of {num1} and {num2} is {result}"
-
 
 
 # Vulnerable route with SQL injection
@@ -176,23 +182,27 @@ def check_username():
 
         if result:
             return f"Username '{username}' is present in the database"
-        else:
-            return f"Username '{username}' is not present in the database"
+
+        return f"Username '{username}' is not present in the database"
     return render_template('check_username.html')
+
 
 @app.route('/admin-dashboard')
 def admin_dashboard():
+    """Display the admin dashboard page."""
     # Placeholder for the admin dashboard page
     return 'Welcome to the Admin Dashboard!'
 
 
 @app.route('/about')
 def about():
+    """Render the about page."""
     return render_template('about.html', title='About Us')
 
 
 @app.route('/submit-contact-form', methods=['POST'])
 def submit_contact_form():
+    """Process contact form submission (XSS vulnerability demo)."""
     name = request.form['name']
     email = request.form['email']
     message = request.form['message']
@@ -205,6 +215,7 @@ def submit_contact_form():
 
 @app.route('/hello-world')
 def hello_world():
+    """Display hello world message with London time."""
     london_tz = pytz.timezone('Europe/London')
     current_time = datetime.datetime.now(london_tz)
     return f"Hello World! The current time in London is {current_time}"
@@ -223,6 +234,8 @@ def echo_alphabet(input_string):
 
 # VULNERABILITY: Path Traversal
 # This route is vulnerable to path traversal attacks
+
+
 @app.route('/get-file/<path:filename>')
 def get_file(filename):
     """
@@ -280,6 +293,7 @@ def convert_to_nato(input_string: str) -> str:
             result.append(char)
     return ' '.join(result)
 
+
 def validate_input(input_string: str) -> Tuple[bool, Optional[str]]:
     """
     Validate the input string for transformation.
@@ -297,6 +311,7 @@ def validate_input(input_string: str) -> Tuple[bool, Optional[str]]:
         return False, "Input string too long (max 1000 characters)"
 
     return True, None
+
 
 @app.route('/transform', methods=['GET', 'POST'])
 @app.route('/nato-echo', defaults={'input_string': ''}, methods=['GET'])
@@ -356,6 +371,7 @@ def transform_string(input_string=None):
 
 @app.route('/contact')
 def contact():
+    """Render the contact page."""
     return render_template('contact.html', title='Contact Us')
 
 
