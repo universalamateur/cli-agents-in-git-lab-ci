@@ -284,4 +284,3 @@ deploy:prod:
     url: https://example.com
   rules:
     - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
-      when: manual
