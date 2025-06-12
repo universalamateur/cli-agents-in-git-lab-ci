@@ -12,6 +12,11 @@ but either need additional mocking or represent security vulnerabilities.
 import pytest
 from app import app
 
+def test_home_page():
+    """This is a placeholder test that we will cause to fail."""
+    # We will change this to `assert 1 == 0` during the demo
+    assert 1 == 1
+
 @pytest.fixture
 def client():
     """

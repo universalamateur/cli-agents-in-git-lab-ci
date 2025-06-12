@@ -1,6 +1,12 @@
 stages:
   - security-scanning
 
+ing-job:
+  stage: security-scanning
+  needs: []
+  script:
+    - echo "🛡️."
+
 security-scanning-job:
   stage: security-scanning
   needs: []

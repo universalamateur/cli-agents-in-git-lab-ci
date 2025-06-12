@@ -1,6 +1,12 @@
 stages:
   - data-processing
 
+processing-job:
+  stage: data-processing
+  needs: []
+  before_script:
+    - echo "Job"
+
 data-processing-job:
   stage: data-processing
   needs: []
