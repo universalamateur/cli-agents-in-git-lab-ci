@@ -7,7 +7,6 @@ variables:
   RUNNER_GENERATE_ARTIFACTS_METADATA: "true"
   PIP_CACHE_DIR: "$CI_PROJECT_DIR/.cache/pip"
   CS_IMAGE_NAME: "${CI_REGISTRY_IMAGE}:${CI_COMMIT_SHA}"
-  GITLAB_ADVANCED_SAST_ENABLED: 'true'
   MANUAL_PIPELINE_TYPE:
     description: "Select which job to execute"
     value: None
@@ -27,11 +26,11 @@ variables:
       - web-prod-02
       - web-prod-03
 
+
 stages:
   - 🛠 build
   - ❄️ Security
   - 🚂 test
-  - test
   - ⚙️ Run
   - 🐍 deploy
   - 🛑 Stop
@@ -41,20 +40,29 @@ stages:
 # SAST customization: https://docs.gitlab.com/ee/user/application_security/sast/#customizing-the-sast-settings
 include:
   # Dependency scanning
-  #- component: $CI_SERVER_FQDN/components/dependency-scanning/main@0.6.0
-  #  inputs:
-  #    log_level: debug
-  - template: Jobs/Dependency-Scanning.gitlab-ci.yml
+  - component: $CI_SERVER_FQDN/components/dependency-scanning/main@0.6.0
+    inputs:
+      log_level: debug
+      stage: '❄️ Security'
   # Code quality scanning for static analysis
-  - component: $CI_SERVER_FQDN/components/code-quality-oss/codequality-os-scanners-integration/pylint@1.0.1
+  - component: $CI_SERVER_FQDN/components/code-quality-oss/codequality-os-scanners-integration/pylint@1.1.1
+    inputs:
+      stage: '🚂 test'
+  - component: $CI_SERVER_FQDN/components/code-quality-oss/codequality-os-scanners-integration/flake8@1.1.1
+    inputs:
+      stage: '🚂 test'
   # Container scanning for vulnerabilities
   - template: Jobs/Container-Scanning.gitlab-ci.yml
   # Secret in Pipeline scanning
-  - component: $CI_SERVER_FQDN/components/secret-detection/secret-detection@1.1.2
+  - component: $CI_SERVER_FQDN/components/secret-detection/secret-detection@2.0.0
     inputs:
       stage : '❄️ Security'
   # SAST in Pipeline scanning
-  - template: Jobs/SAST.gitlab-ci.yml
+  - component: $CI_SERVER_FQDN/components/sast/sast@3.0.0
+    inputs:
+      run_advanced_sast: true
+      include_experimental: true
+      stage: '❄️ Security'
   - rules:
       - if: $CI_PIPELINE_SOURCE != "web" && $MANUAL_PIPELINE_TYPE == "None"
     local: .gitlab/ci/none.yml
@@ -68,23 +76,12 @@ include:
       - if: $MANUAL_PIPELINE_TYPE == "Run IaC project"
     local: .gitlab/ci/iac.yml
 
-
 # Overwriting Stage for CS
 container_scanning:
   stage: '❄️ Security'
   variables:
     CS_IMAGE: $CS_IMAGE_NAME
   needs: [image:build]
-
-# Overwriting Stage for Dep Scan
-gemnasium-dependency_scanning:
-  stage: '❄️ Security'
-  dependencies: [vanilla:build-job]
-
-# Overwriting Stage for SAST
-sast:
-  stage: '❄️ Security'
-  needs: []
 
 # Build and push container image using Buildah
 image:build:
