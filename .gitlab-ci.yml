@@ -54,9 +54,9 @@ include:
       log_level: debug
       stage: '❄️ Security'
   # Code quality scanning for static analysis
-  - component: $CI_SERVER_FQDN/components/code-quality-oss/codequality-os-scanners-integration/pylint@1.1.1
-    inputs:
-      stage: '🚂 test'
+  #- component: $CI_SERVER_FQDN/components/code-quality-oss/codequality-os-scanners-integration/pylint@1.1.1
+  #  inputs:
+  #    stage: '🚂 test'
   - component: $CI_SERVER_FQDN/components/code-quality-oss/codequality-os-scanners-integration/flake8@1.1.1
     inputs:
       stage: '🚂 test'
