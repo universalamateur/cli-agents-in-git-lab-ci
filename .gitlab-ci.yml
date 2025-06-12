@@ -52,7 +52,10 @@ include:
     inputs:
       stage: '🚂 test'
   # Container scanning for vulnerabilities
-  - template: Jobs/Container-Scanning.gitlab-ci.yml
+  - component: $CI_SERVER_FQDN/components/container-scanning/container-scanning@5.0.1
+    inputs:
+      stage: '❄️ Security'
+      cs_image: $CS_IMAGE_NAME
   # Secret in Pipeline scanning
   - component: $CI_SERVER_FQDN/components/secret-detection/secret-detection@2.0.0
     inputs:
@@ -78,9 +81,6 @@ include:
 
 # Overwriting Stage for CS
 container_scanning:
-  stage: '❄️ Security'
-  variables:
-    CS_IMAGE: $CS_IMAGE_NAME
   needs: [image:build]
 
 # Build and push container image using Buildah
