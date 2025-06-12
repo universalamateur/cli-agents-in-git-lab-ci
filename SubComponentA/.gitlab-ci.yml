@@ -1,7 +1,25 @@
 stages:
-  - subA
+  - api-validation
 
-job:
-  stage: subA
+api-validation-job:
+  stage: api-validation
+  image: python:3.11
+  needs: []
+  before_script:
+    - pip install -r requirements.txt
+    - echo "🔍 Starting API Validation Service..."
   script:
-    - echo "I am subComp A"
+    - cd SubComponentA
+    - python api_validator.py http://localhost:5000
+  after_script:
+    - echo "📊 API validation completed"
+  artifacts:
+    reports:
+      junit: SubComponentA/api_validation_results.xml
+    paths:
+      - SubComponentA/api_validation_results.json
+    expire_in: 1 week
+    when: always
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH

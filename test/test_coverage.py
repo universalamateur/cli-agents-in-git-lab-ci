@@ -6,8 +6,7 @@ import pytest
 import os
 import time
 import sqlite3
-from app import app, transformation_cache, create_cache_key, CACHE_TIMEOUT, TRANSFORMATION_TYPES
-from app import get_cached_transformation
+from app import app, TRANSFORMATION_TYPES
 from unittest.mock import patch, MagicMock
 import subprocess
 
@@ -67,29 +66,19 @@ def test_nato_echo_special_cases(client):
     assert response.status_code == 200
     assert b'No output will be generated for this input' in response.data
 
-def test_get_cached_transformation():
+def test_cached_transformations_route(client):
     """
-    Test the cache functionality directly.
+    Test the cached transformations display route.
     
-    This test directly verifies that:
-    1. Valid cache entries are retrieved correctly
-    2. Expired cache entries are removed and return None
-    3. Non-existent keys return None
+    This test verifies that the new session-based caching works correctly
+    by checking that transformations are stored in the session.
     """
-    # Create a valid cache entry
-    key = "test_key"
-    transformation_cache[key] = ("test result", time.time())
-    assert get_cached_transformation(key) == "test result"
+    with client.session_transaction() as sess:
+        sess['transformations'] = {'hello_nato': 'Hotel Echo Lima Lima Oscar'}
     
-    # Test an expired entry
-    key2 = "expired_key"
-    transformation_cache[key2] = ("old result", time.time() - CACHE_TIMEOUT - 10)
-    assert get_cached_transformation(key2) is None
-    # Verify the expired entry was removed
-    assert key2 not in transformation_cache
-    
-    # Test a non-existent key
-    assert get_cached_transformation("nonexistent_key") is None
+    response = client.get('/cached-transformations')
+    assert response.status_code == 200
+    assert b'Hotel Echo Lima Lima Oscar' in response.data
 
 class TestWithMockPatches:
     """
@@ -100,28 +89,33 @@ class TestWithMockPatches:
     objects that can be controlled and verified in the test.
     """
     
-    @patch('subprocess.check_output')
+    @patch('os.path.exists')
+    @patch('builtins.open', new_callable=MagicMock)
     @patch('app.flash')
-    def test_admin_login_success(self, mock_flash, mock_check_output, client):
+    def test_admin_login_success(self, mock_flash, mock_open, mock_exists, client):
         """
-        Test admin login with valid credentials.
+        Test admin login with valid credentials using secure method.
         
         Mocks:
-        - subprocess.check_output: To simulate a successful credential check
-          without actually running a shell command
-        - app.flash: To verify the flash message is correctly set, without
-          needing to check the rendered HTML
+        - os.path.exists: To simulate file existence
+        - builtins.open: To simulate file reading
+        - app.flash: To verify the flash message is correctly set
         
         Args:
             mock_flash: Mock for Flask's flash function
-            mock_check_output: Mock for subprocess.check_output
+            mock_open: Mock for file open operation
+            mock_exists: Mock for os.path.exists
             client: Flask test client
         """
-        # Configure the mock to return a successful validation
-        mock_check_output.return_value = b'admin:password'
+        # Configure mocks for secure authentication
+        mock_exists.return_value = True
+        mock_file = MagicMock()
+        mock_file.__enter__.return_value = mock_file
+        mock_file.__iter__.return_value = iter(['admin:password\n'])
+        mock_open.return_value = mock_file
         
         # Send login request
-        client.post('/admin-login', data={
+        response = client.post('/admin-login', data={
             'username': 'admin',
             'password': 'password'
         })
@@ -129,23 +123,25 @@ class TestWithMockPatches:
         # Verify that flash was called with correct parameters
         mock_flash.assert_called_with('Login successful.', 'success')
     
-    @patch('subprocess.check_output')
+    @patch('os.path.exists')
+    @patch('builtins.open', new_callable=MagicMock)
     @patch('app.flash')
-    def test_admin_login_invalid(self, mock_flash, mock_check_output, client):
+    def test_admin_login_invalid(self, mock_flash, mock_open, mock_exists, client):
         """
         Test admin login with invalid credentials.
         
-        Mocks:
-        - subprocess.check_output: To simulate a failed credential check
-        - app.flash: To verify the flash message is correctly set
-        
         Args:
             mock_flash: Mock for Flask's flash function
-            mock_check_output: Mock for subprocess.check_output
+            mock_open: Mock for file open operation
+            mock_exists: Mock for os.path.exists
             client: Flask test client
         """
-        # Configure the mock to return empty output (credentials not found)
-        mock_check_output.return_value = b''
+        # Configure mocks for no matching credentials
+        mock_exists.return_value = True
+        mock_file = MagicMock()
+        mock_file.__enter__.return_value = mock_file
+        mock_file.__iter__.return_value = iter(['admin:password\n'])
+        mock_open.return_value = mock_file
         
         client.post('/admin-login', data={
             'username': 'invalid',
@@ -157,106 +153,26 @@ class TestWithMockPatches:
     
     @patch('subprocess.check_output')
     @patch('app.flash')
-    def test_admin_login_error(self, mock_flash, mock_check_output, client):
+    def test_admin_login_vulnerable_mode(self, mock_flash, mock_check_output, client):
         """
-        Test admin login with a system error during credential check.
-        
-        Mocks:
-        - subprocess.check_output: Configured to raise an exception
-        - app.flash: To verify the error message
+        Test admin login with vulnerable mode enabled.
         
         Args:
             mock_flash: Mock for Flask's flash function
             mock_check_output: Mock for subprocess.check_output
             client: Flask test client
         """
-        # Configure mock to raise an exception when called
-        mock_check_output.side_effect = subprocess.CalledProcessError(1, "cmd")
+        # Configure mock for vulnerable method
+        mock_check_output.return_value = b'admin:password'
         
-        client.post('/admin-login', data={
+        response = client.post('/admin-login?vulnerable=true', data={
             'username': 'admin',
             'password': 'password'
         })
         
-        # Verify the system error flash message was set
-        mock_flash.assert_called_with('Authentication system error.', 'danger')
-    
-    @patch('subprocess.check_output')
-    @patch('app.flash')
-    def test_admin_login_pre_valid(self, mock_flash, mock_check_output, client):
-        """
-        Test admin_login_pre with valid credentials.
-        
-        This tests the alternative login method that reads credentials from a file.
-        
-        Mocks:
-        - subprocess.check_output: To simulate file reading without file access
-        - app.flash: To verify success message
-        
-        Args:
-            mock_flash: Mock for Flask's flash function
-            mock_check_output: Mock for subprocess.check_output
-            client: Flask test client
-        """
-        # Mock file contents with username on first line, password on second
-        mock_check_output.return_value = b'admin\npassword'
-        
-        client.post('/admin-login-pre', data={
-            'username': 'admin',
-            'password': 'password'
-        })
-        
+        # Verify the success flash message was set
         mock_flash.assert_called_with('Login successful.', 'success')
     
-    @patch('subprocess.check_output')
-    @patch('app.flash')
-    def test_admin_login_pre_invalid(self, mock_flash, mock_check_output, client):
-        """
-        Test admin_login_pre with invalid credentials.
-        
-        Mocks:
-        - subprocess.check_output: Simulates file contents
-        - app.flash: Verifies error message
-        
-        Args:
-            mock_flash: Mock for Flask's flash function
-            mock_check_output: Mock for subprocess.check_output
-            client: Flask test client
-        """
-        # File has correct credentials but user submitted wrong ones
-        mock_check_output.return_value = b'admin\npassword'
-        
-        client.post('/admin-login-pre', data={
-            'username': 'invalid',
-            'password': 'invalid'
-        })
-        
-        mock_flash.assert_called_with('Invalid username or password.', 'danger')
-    
-    @patch('subprocess.check_output')
-    @patch('app.flash')
-    def test_admin_login_pre_error(self, mock_flash, mock_check_output, client):
-        """
-        Test admin_login_pre with improperly formatted credential file.
-        
-        Mocks:
-        - subprocess.check_output: Returns incomplete file data
-        - app.flash: Verifies system error message
-        
-        Args:
-            mock_flash: Mock for Flask's flash function
-            mock_check_output: Mock for subprocess.check_output
-            client: Flask test client
-        """
-        # Only one line in the file (should have two)
-        mock_check_output.return_value = b'admin'
-        
-        client.post('/admin-login-pre', data={
-            'username': 'admin',
-            'password': 'password'
-        })
-        
-        mock_flash.assert_called_with('Authentication system error.', 'danger')
     
     def test_transform_direct(self, client):
         """

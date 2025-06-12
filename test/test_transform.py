@@ -7,7 +7,7 @@ It focuses on:
 3. Testing the caching mechanism
 """
 import pytest
-from app import app, validate_input, get_cached_transformation, create_cache_key, transformation_cache
+from app import app, validate_input, convert_to_nato
 from hashlib import sha256
 
 @pytest.fixture
@@ -60,6 +60,19 @@ def test_nato_transformation(client):
     assert response.status_code == 200
     assert b'Hotel Echo Lima Lima Oscar' in response.data
 
+def test_nato_echo_route(client):
+    """
+    Test the consolidated NATO echo route.
+    
+    Verifies that the /nato-echo route works with URL parameters.
+    
+    Args:
+        client: Flask test client
+    """
+    response = client.get('/nato-echo/hello')
+    assert response.status_code == 200
+    assert b'Hotel Echo Lima Lima Oscar' in response.data
+
 def test_uppercase_transformation(client):
     """
     Test uppercase with underscore transformation.
@@ -106,15 +119,14 @@ def test_validate_input_function():
     """
     Test the input validation function directly.
     
-    This tests all branches of the validate_input function:
+    This tests the simplified validate_input function:
     1. Valid input returns True
     2. Empty input returns False
     3. Too long input returns False
-    4. Input with invalid characters returns False
     
     The function is tested directly without going through the Flask route.
     """
-    # Valid input - only letters and spaces
+    # Valid input - any characters now allowed
     assert validate_input("Hello World")[0] is True
     
     # Empty input
@@ -122,42 +134,42 @@ def test_validate_input_function():
     
     # Too long input (over 1000 characters)
     assert validate_input("a" * 1001)[0] is False
-    
-    # Input with invalid characters (symbols)
-    assert validate_input("Hello@World!")[0] is False
 
-def test_caching_mechanism():
+def test_session_caching_mechanism(client):
     """
-    Test the transformation caching mechanism.
+    Test the session-based transformation caching mechanism.
     
-    This test verifies that:
-    1. Initially, a cache key returns None (not cached)
-    2. After performing a transformation, the result is cached
-    3. The cached result can be retrieved with the same key
-    
-    The test uses a unique input string to avoid conflicts with other tests
-    that might modify the global cache.
+    This test verifies that transformations are stored in the session
+    after being processed through the /transform route.
     """
-    # Create a unique key to avoid conflicts with other tests
-    # Use a unique string that won't be used elsewhere
-    unique_str = "unique_test_string_qwerty12345"
-    key = create_cache_key(unique_str, "nato")
-    
-    # Clear any existing cache entry to ensure test isolation
-    if key in transformation_cache:
-        del transformation_cache[key]
-    
-    # Step 1: Initially should return None (not cached)
-    assert get_cached_transformation(key) is None
-    
-    # Step 2: Perform a transformation which should cache the result
-    client = app.test_client()
-    client.post('/transform', data={
-        'input_string': unique_str,
+    # Perform a transformation
+    response = client.post('/transform', data={
+        'input_string': 'hello',
         'transform_type': 'nato'
     })
+    assert response.status_code == 200
     
-    # Step 3: Verify the result is now cached
-    cached_result = get_cached_transformation(key)
-    assert cached_result is not None
+    # Check that the cached transformations route shows our result
+    cache_response = client.get('/cached-transformations')
+    assert b'hello_nato' in cache_response.data
+
+def test_convert_to_nato_function():
+    """
+    Test the convert_to_nato utility function directly.
+    
+    This tests the consolidated NATO conversion function:
+    1. Normal conversion works correctly
+    2. Content filtering for certain inputs
+    3. Empty input handling
+    """
+    # Normal conversion
+    result = convert_to_nato("hello")
+    assert "Hotel Echo Lima Lima Oscar" in result
+    
+    # Content filtering
+    assert "No output will be generated" in convert_to_nato("HH")
+    assert "No output will be generated" in convert_to_nato("ACAB")
+    
+    # Empty input
+    assert "Error: Input string is empty" in convert_to_nato("")
 

@@ -1,30 +1,32 @@
 #!/usr/bin/env python3
 
 import subprocess
-from flask import Flask, request, render_template, redirect, url_for, flash, send_file
+from flask import Flask, request, render_template, redirect, url_for, flash, send_file, session
 import datetime
 import pytz
 import sqlite3
 import os
 from urllib.parse import unquote
 from hashlib import sha256
-import time
-import re
 from typing import Optional, Tuple, Dict
-import json
 
 app = Flask(__name__)
 
-# inefficient - could be moved to config
 TRANSFORMATION_TYPES = {
     'nato': 'NATO Phonetic Alphabet',
     'uppercase': 'Uppercase with Underscore',
     'hash': 'SHA-256 Hash'
 }
 
-# Inefficient cache implementation - could use proper caching solution
-transformation_cache: Dict[str, Tuple[str, float]] = {}
-CACHE_TIMEOUT = 300  # 5 minutes
+# NATO Alphabet dictionary
+NATO_ALPHABET = {
+    'A': 'Alpha', 'B': 'Bravo', 'C': 'Charlie', 'D': 'Delta', 'E': 'Echo',
+    'F': 'Foxtrot', 'G': 'Golf', 'H': 'Hotel', 'I': 'India', 'J': 'Juliet',
+    'K': 'Kilo', 'L': 'Lima', 'M': 'Mike', 'N': 'November', 'O': 'Oscar',
+    'P': 'Papa', 'Q': 'Quebec', 'R': 'Romeo', 'S': 'Sierra', 'T': 'Tango',
+    'U': 'Uniform', 'V': 'Victor', 'W': 'Whiskey', 'X': 'X-ray', 'Y': 'Yankee',
+    'Z': 'Zulu'
+}
 
 # Secret key for session management
 app.secret_key = 'your_secret_key'
@@ -47,53 +49,60 @@ def home():
 @app.route('/admin-login', methods=['GET', 'POST'])
 def admin_login():
     """
-    Handle admin login functionality.
+    Handle admin login functionality with optional vulnerability demonstration.
     
-    This route:
-    1. Displays the login form on GET requests
-    2. Processes login credentials on POST requests
+    This route demonstrates both secure and vulnerable authentication methods:
+    - Default: Secure file reading method
+    - With ?vulnerable=true: Command injection vulnerability for demo
     
-    On POST:
-    - Takes username and password from form submission
-    - Securely validates credentials by reading the users file directly
-    - Redirects to admin dashboard if credentials are valid
-    - Shows error message if credentials are invalid or system error occurs
+    SECURITY VULNERABILITY: When vulnerable=true parameter is used,
+    this function intentionally uses subprocess with shell=True to demonstrate
+    command injection vulnerability for GitLab security scanning demo.
     
     Returns:
         For GET: Rendered admin login template
         For POST: Redirect to either admin dashboard or back to login page
     """
     if request.method == 'POST':
-        # Retrieve submitted username and password
         submitted_username = request.form['username']
         submitted_password = request.form['password']
+        use_vulnerable_method = request.args.get('vulnerable') == 'true'
 
-        # Secure authentication method - read file directly instead of using shell commands
         try:
             authenticated = False
-            users_file_path = '/app/users.txt'
             
-            if os.path.exists(users_file_path):
-                with open(users_file_path, 'r') as file:
-                    for line in file:
-                        line = line.strip()
-                        if line == f"{submitted_username}:{submitted_password}":
-                            authenticated = True
-                            break
-                
-                if authenticated:
-                    flash('Login successful.', 'success')
-                    return redirect(url_for('admin_dashboard'))
-                else:
-                    flash('Invalid username or password.', 'danger')
+            if use_vulnerable_method:
+                # VULNERABILITY: Command Injection for demo purposes
+                command = f"grep '{submitted_username}:{submitted_password}' /app/users.txt"
+                try:
+                    result = subprocess.check_output(command, shell=True).decode('utf-8')
+                    authenticated = bool(result.strip())
+                except subprocess.CalledProcessError:
+                    authenticated = False
             else:
-                flash('Authentication system error: users file not found.', 'danger')
+                # Secure method - read file directly
+                users_file_path = '/app/users.txt'
+                if os.path.exists(users_file_path):
+                    with open(users_file_path, 'r') as file:
+                        for line in file:
+                            if line.strip() == f"{submitted_username}:{submitted_password}":
+                                authenticated = True
+                                break
+                else:
+                    flash('Authentication system error: users file not found.', 'danger')
+                    return redirect(url_for('admin_login'))
+            
+            if authenticated:
+                flash('Login successful.', 'success')
+                return redirect(url_for('admin_dashboard'))
+            else:
+                flash('Invalid username or password.', 'danger')
+                
         except Exception as e:
-            flash(f'Authentication system error.', 'danger')
+            flash('Authentication system error.', 'danger')
         
         return redirect(url_for('admin_login'))
             
-    # Render the admin login form
     return render_template('admin_login.html')
 
 
@@ -118,38 +127,6 @@ def multiply_numbers(num1, num2):
     return f"The product of {num1} and {num2} is {result}"
 
 
-@app.route('/admin-login-pre', methods=['GET', 'POST'])
-def admin_login_pre():
-    if request.method == 'POST':
-        # Retrieve submitted username and password
-        submitted_username = request.form['username']
-        submitted_password = request.form['password']
-
-        # Use subprocess to read username and password from secret.txt
-        command = "cat secret.txt"
-        data = subprocess.check_output(command, shell=True).decode('utf-8').splitlines()
-        
-        if len(data) >= 2:
-            # Assuming the first line is the username and the second line is the password
-            file_username = data[0]
-            file_password = data[1]
-
-            # Check if the submitted credentials match those in the secret.txt file
-            if submitted_username == file_username and submitted_password == file_password:
-                # Login successful
-                flash('Login successful.', 'success')
-                return redirect(url_for('admin_dashboard'))
-            else:
-                # Login failed
-                flash('Invalid username or password.', 'danger')
-                return redirect(url_for('admin_login'))
-        else:
-            # Improperly formatted secret.txt file
-            flash('Authentication system error.', 'danger')
-            return redirect(url_for('admin_login'))
-            
-    # Render the admin login form
-    return render_template('admin_login.html')
 
 # Vulnerable route with SQL injection
 @app.route('/check-username', methods=['GET', 'POST'])
@@ -266,49 +243,34 @@ def get_file(filename):
     file_path = os.path.join('/app/files', filename)
     return send_file(file_path)
 
-# Dict for NATO Alphabet
-NATO_ALPHABET = {
-    'A': 'Alpha', 'B': 'Bravo', 'C': 'Charlie', 'D': 'Delta', 'E': 'Echo',
-    'F': 'Foxtrot', 'G': 'Golf', 'H': 'Hotel', 'I': 'India', 'J': 'Juliet',
-    'K': 'Kilo', 'L': 'Lima', 'M': 'Mike', 'N': 'November', 'O': 'Oscar',
-    'P': 'Papa', 'Q': 'Quebec', 'R': 'Romeo', 'S': 'Sierra', 'T': 'Tango',
-    'U': 'Uniform', 'V': 'Victor', 'W': 'Whiskey', 'X': 'X-ray', 'Y': 'Yankee',
-    'Z': 'Zulu'
-}
 
-# Route to give back the Nato Alphabet
-@app.route('/nato-echo', defaults={'input_string': ''})
-@app.route('/nato-echo/', defaults={'input_string': ''})
-@app.route('/nato-echo/<path:input_string>')
-def nato_echo(input_string):
+def convert_to_nato(input_string: str) -> str:
     """
-    This route takes a string as input and returns the string converted to the NATO phonetic alphabet.
-    It properly handles URL-encoded input, including spaces and special characters.
+    Convert input string to NATO phonetic alphabet.
+    
+    Args:
+        input_string: The string to convert
+        
+    Returns:
+        String converted to NATO phonetic alphabet
+        
+    Note: Includes content filtering for certain inputs
     """
-    # Decode the URL-encoded input string
-    decoded_input = unquote(input_string)
-
-    result = []
-    # Check for specific inputs
-    if not decoded_input:
-        return "Error: Input string is empty", 400
-    if decoded_input.upper() == "HH" :
-        return "No output will be generated for this input."
-    elif decoded_input.upper() == "AH" :
-        return "No output will be generated for this input."
-    elif decoded_input.upper() == "ACAB" :
-        return "No output will be generated for this input."
-    elif decoded_input.upper() == "WP" :
+    if not input_string:
+        return "Error: Input string is empty"
+    
+    # Content filtering for demo purposes
+    filtered_inputs = ["HH", "AH", "ACAB", "WP"]
+    if input_string.upper() in filtered_inputs:
         return "No output will be generated for this input."
     
-    for char in decoded_input.upper():
+    result = []
+    for char in input_string.upper():
         if char.isalpha():
             result.append(NATO_ALPHABET.get(char, char))
         else:
             result.append(char)
     return ' '.join(result)
-
-# Note: Inefficient cache implementation - could use proper caching solution
 
 def validate_input(input_string: str) -> Tuple[bool, Optional[str]]:
     """
@@ -319,108 +281,81 @@ def validate_input(input_string: str) -> Tuple[bool, Optional[str]]:
         
     Returns:
         Tuple of (is_valid, error_message)
-        
-    Note: This implementation is inefficient as it checks the string multiple times
-    TODO: Optimize validation logic
     """
-    # Inefficient validation - multiple string operations
     if not input_string or input_string.isspace():
         return False, "Input string cannot be empty"
     
-    # Unnecessary conversion and check - could be optimized
-    if len(str(input_string).strip()) > 1000:
+    if len(input_string.strip()) > 1000:
         return False, "Input string too long (max 1000 characters)"
-    
-    # Inefficient character checking - could use regex
-    invalid_chars = [char for char in input_string if not (char.isalnum() or char.isspace())]
-    if invalid_chars:
-        return False, f"Invalid characters found: {','.join(invalid_chars)}"
     
     return True, None
 
-def get_cached_transformation(cache_key: str) -> Optional[str]:
-    """
-    Get transformation result from cache if valid and not expired.
-    
-    This function checks if a given key exists in the cache and returns
-    the cached result if it's still valid (hasn't expired). If the entry
-    has expired, it removes it from the cache.
-    
-    Args:
-        cache_key: The key to look up in cache
-        
-    Returns:
-        The cached result or None if not found/expired
-        
-    Note for testing:
-    - This function is directly tested by manipulating the global cache
-      and checking expiration behavior
-    - Tests create entries with known timestamps to verify expiration
-    - The global transformation_cache is manipulated in tests as a side effect
-    """
-    if cache_key in transformation_cache:
-        result, timestamp = transformation_cache[cache_key]
-        # Check if the entry is still valid (not expired)
-        if time.time() - timestamp < CACHE_TIMEOUT:
-            return result
-        # Inefficient - should batch delete expired entries
-        # This is where we clean up expired entries when we encounter them
-        del transformation_cache[cache_key]
-    return None
-
-def create_cache_key(input_string: str, transform_type: str) -> str:
-    """
-    Create a cache key for transformation results.
-    
-    Args:
-        input_string: The input string to transform
-        transform_type: The type of transformation
-        
-    Returns:
-        A string key for caching
-        
-    Note: Inefficient - could use better hashing mechanism
-    """
-    # Inefficient string concatenation
-    return input_string + "_" + transform_type + "_" + str(len(input_string))
-
 @app.route('/transform', methods=['GET', 'POST'])
-def transform_string():
+@app.route('/nato-echo', defaults={'input_string': ''}, methods=['GET'])
+@app.route('/nato-echo/', defaults={'input_string': ''}, methods=['GET'])
+@app.route('/nato-echo/<path:input_string>', methods=['GET'])
+def transform_string(input_string=None):
+    """
+    Unified transformation route handling both form-based and URL-based input.
+    Supports NATO, uppercase, and hash transformations.
+    
+    For /nato-echo routes: Direct NATO conversion from URL parameter
+    For /transform route: Form-based transformation with multiple types
+    """
+    # Handle NATO echo routes (URL-based input)
+    if input_string is not None:
+        decoded_input = unquote(input_string) if input_string else ''
+        if not decoded_input:
+            return "Error: Input string is empty", 400
+        result = convert_to_nato(decoded_input)
+        return result
+    
+    # Handle transform route (form-based input)
     if request.method == 'POST':
         input_string = request.form.get('input_string', '')
         transform_type = request.form.get('transform_type', '')
 
         # Validate input
-        if not input_string.strip():
-            error_message = "Input string cannot be empty"
-            return render_template('transform.html', title='String Transformer', error=error_message, transformation_types=TRANSFORMATION_TYPES)
-
-        if len(input_string) > 1000:
-            error_message = "Input string too long"
-            return render_template('transform.html', title='String Transformer', error=error_message, transformation_types=TRANSFORMATION_TYPES)
+        is_valid, error_message = validate_input(input_string)
+        if not is_valid:
+            return render_template('transform.html', title='String Transformer', 
+                                 error=error_message, transformation_types=TRANSFORMATION_TYPES)
 
         # Perform transformation
         if transform_type == 'nato':
-            result = ' '.join(NATO_ALPHABET.get(char.upper(), char) for char in input_string)
+            result = convert_to_nato(input_string)
         elif transform_type == 'uppercase':
             result = input_string.upper().replace(' ', '_')
         elif transform_type == 'hash':
             result = sha256(input_string.encode()).hexdigest()
         else:
             error_message = "Invalid transformation type selected"
-            return render_template('transform.html', title='String Transformer', error=error_message, transformation_types=TRANSFORMATION_TYPES)
+            return render_template('transform.html', title='String Transformer', 
+                                 error=error_message, transformation_types=TRANSFORMATION_TYPES)
 
-        # Cache the result
-        cache_key = create_cache_key(input_string, transform_type)
-        transformation_cache[cache_key] = (result, time.time())
+        # Simple session-based caching
+        if 'transformations' not in session:
+            session['transformations'] = {}
+        session['transformations'][f"{input_string}_{transform_type}"] = result
+        session.modified = True
 
-        return render_template('transform.html', title='String Transformer', result=result, transformation_types=TRANSFORMATION_TYPES)
+        return render_template('transform.html', title='String Transformer', 
+                             result=result, transformation_types=TRANSFORMATION_TYPES)
 
-    return render_template('transform.html', title='String Transformer', transformation_types=TRANSFORMATION_TYPES)
+    return render_template('transform.html', title='String Transformer', 
+                         transformation_types=TRANSFORMATION_TYPES)
 
 @app.route('/contact')
 def contact():
     return render_template('contact.html', title='Contact Us')
+
+@app.route('/cached-transformations')
+def cached_transformations():
+    """
+    Display cached transformations from session storage.
+    """
+    transformations = session.get('transformations', {})
+    return f"Cached transformations: {transformations}"
 
 if __name__ == '__main__':
     app.run(debug=True)
