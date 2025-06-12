@@ -1,14 +1,15 @@
 #!/usr/bin/env python3
 
-import subprocess
-from flask import Flask, request, render_template, redirect, url_for, flash, send_file, session
 import datetime
-import pytz
-import sqlite3
 import os
-from urllib.parse import unquote
+import sqlite3
+import subprocess
 from hashlib import sha256
-from typing import Optional, Tuple, Dict
+from typing import Optional, Tuple
+from urllib.parse import unquote
+
+from flask import Flask, request, render_template, redirect, url_for, flash, send_file, session
+import pytz
 
 app = Flask(__name__)
 
@@ -31,6 +32,7 @@ NATO_ALPHABET = {
 # Secret key for session management
 app.secret_key = 'your_secret_key'
 
+
 # Database initialization
 def init_db():
     conn = sqlite3.connect('users.db')
@@ -40,25 +42,28 @@ def init_db():
     conn.commit()
     conn.close()
 
+
 init_db()
+
 
 @app.route('/')
 def home():
     return render_template('home.html', title='Home Page')
 
+
 @app.route('/admin-login', methods=['GET', 'POST'])
 def admin_login():
     """
     Handle admin login functionality with optional vulnerability demonstration.
-    
+
     This route demonstrates both secure and vulnerable authentication methods:
     - Default: Secure file reading method
     - With ?vulnerable=true: Command injection vulnerability for demo
-    
+
     SECURITY VULNERABILITY: When vulnerable=true parameter is used,
     this function intentionally uses subprocess with shell=True to demonstrate
     command injection vulnerability for GitLab security scanning demo.
-    
+
     Returns:
         For GET: Rendered admin login template
         For POST: Redirect to either admin dashboard or back to login page
@@ -70,7 +75,7 @@ def admin_login():
 
         try:
             authenticated = False
-            
+
             if use_vulnerable_method:
                 # VULNERABILITY: Command Injection for demo purposes
                 command = f"grep '{submitted_username}:{submitted_password}' /app/users.txt"
@@ -83,7 +88,7 @@ def admin_login():
                 # Secure method - read file directly
                 users_file_path = '/app/users.txt'
                 if os.path.exists(users_file_path):
-                    with open(users_file_path, 'r') as file:
+                    with open(users_file_path, 'r', encoding='utf-8') as file:
                         for line in file:
                             if line.strip() == f"{submitted_username}:{submitted_password}":
                                 authenticated = True
@@ -91,18 +96,18 @@ def admin_login():
                 else:
                     flash('Authentication system error: users file not found.', 'danger')
                     return redirect(url_for('admin_login'))
-            
+
             if authenticated:
                 flash('Login successful.', 'success')
                 return redirect(url_for('admin_dashboard'))
             else:
                 flash('Invalid username or password.', 'danger')
-                
-        except Exception as e:
+
+        except Exception:
             flash('Authentication system error.', 'danger')
-        
+
         return redirect(url_for('admin_login'))
-            
+
     return render_template('admin_login.html')
 
 
@@ -113,13 +118,13 @@ def admin_login():
 def multiply_numbers(num1, num2):
     """
     Multiply two integers and return the result.
-    
+
     This route takes two integers as input parameters and returns their product.
-    
+
     Args:
         num1: The first integer
         num2: The second integer
-        
+
     Returns:
         A string containing the product of the two integers
     """
@@ -133,24 +138,24 @@ def multiply_numbers(num1, num2):
 def check_username():
     """
     Handle username checking functionality.
-    
+
     This route:
     1. Displays a form to input a username on GET requests
     2. Checks if the username exists in the database on POST requests
-    
+
     SECURITY VULNERABILITY: This function intentionally contains an SQL injection
     vulnerability in how it builds the database query.
-    
+
     On POST:
     - Takes username from form submission
     - Creates a SQL query by direct string interpolation (vulnerable to SQL injection)
     - Connects to the database and executes the query
     - Returns a message indicating whether the username was found
-    
+
     Returns:
         For GET: Rendered template with username check form
         For POST: String response with search result
-    
+
     Note for testing:
     - This function is tested using mock patching for sqlite3.connect
       to avoid actual database access in tests
@@ -158,17 +163,17 @@ def check_username():
     """
     if request.method == 'POST':
         username = request.form['username']
-        
+
         # VULNERABILITY: SQL Injection
         # This query is vulnerable to SQL injection attacks
         query = f"SELECT * FROM users WHERE username = '{username}'"
-        
+
         conn = sqlite3.connect('users.db')
         c = conn.cursor()
         c.execute(query)
         result = c.fetchone()
         conn.close()
-        
+
         if result:
             return f"Username '{username}' is present in the database"
         else:
@@ -180,9 +185,12 @@ def admin_dashboard():
     # Placeholder for the admin dashboard page
     return 'Welcome to the Admin Dashboard!'
 
+
 @app.route('/about')
 def about():
     return render_template('about.html', title='About Us')
+
+
 @app.route('/submit-contact-form', methods=['POST'])
 def submit_contact_form():
     name = request.form['name']
@@ -194,14 +202,14 @@ def submit_contact_form():
     # Reflecting back user input without sanitization
     return f"Thank you {name}, we will contact you at {email}. Your message was: {message}"
 
-## Write a route that gives back hello world with the the time of London
+
 @app.route('/hello-world')
 def hello_world():
     london_tz = pytz.timezone('Europe/London')
     current_time = datetime.datetime.now(london_tz)
     return f"Hello World! The current time in London is {current_time}"
 
-# takes a string and give it back in the echo alp-hapet
+
 @app.route('/echo-alphabet/<string:input_string>')
 def echo_alphabet(input_string):
     """
@@ -219,19 +227,19 @@ def echo_alphabet(input_string):
 def get_file(filename):
     """
     Serve a file from the server's file system.
-    
+
     This route takes a filename as input parameter and returns the file's content
     by joining it with a base directory.
-    
+
     SECURITY VULNERABILITY: This function intentionally contains a path traversal
     vulnerability by not properly validating or sanitizing the filename parameter.
-    
+
     Args:
         filename: The path to the file, relative to the base directory
-        
+
     Returns:
         The file content using Flask's send_file function
-        
+
     Note for testing:
     - This function is tested using mock patching for os.path.join and send_file
       to avoid actual file system access in tests
@@ -247,23 +255,23 @@ def get_file(filename):
 def convert_to_nato(input_string: str) -> str:
     """
     Convert input string to NATO phonetic alphabet.
-    
+
     Args:
         input_string: The string to convert
-        
+
     Returns:
         String converted to NATO phonetic alphabet
-        
+
     Note: Includes content filtering for certain inputs
     """
     if not input_string:
         return "Error: Input string is empty"
-    
+
     # Content filtering for demo purposes
     filtered_inputs = ["HH", "AH", "ACAB", "WP"]
     if input_string.upper() in filtered_inputs:
         return "No output will be generated for this input."
-    
+
     result = []
     for char in input_string.upper():
         if char.isalpha():
@@ -275,19 +283,19 @@ def convert_to_nato(input_string: str) -> str:
 def validate_input(input_string: str) -> Tuple[bool, Optional[str]]:
     """
     Validate the input string for transformation.
-    
+
     Args:
         input_string: The string to validate
-        
+
     Returns:
         Tuple of (is_valid, error_message)
     """
     if not input_string or input_string.isspace():
         return False, "Input string cannot be empty"
-    
+
     if len(input_string.strip()) > 1000:
         return False, "Input string too long (max 1000 characters)"
-    
+
     return True, None
 
 @app.route('/transform', methods=['GET', 'POST'])
@@ -298,7 +306,7 @@ def transform_string(input_string=None):
     """
     Unified transformation route handling both form-based and URL-based input.
     Supports NATO, uppercase, and hash transformations.
-    
+
     For /nato-echo routes: Direct NATO conversion from URL parameter
     For /transform route: Form-based transformation with multiple types
     """
@@ -309,7 +317,7 @@ def transform_string(input_string=None):
             return "Error: Input string is empty", 400
         result = convert_to_nato(decoded_input)
         return result
-    
+
     # Handle transform route (form-based input)
     if request.method == 'POST':
         input_string = request.form.get('input_string', '')
@@ -318,8 +326,8 @@ def transform_string(input_string=None):
         # Validate input
         is_valid, error_message = validate_input(input_string)
         if not is_valid:
-            return render_template('transform.html', title='String Transformer', 
-                                 error=error_message, transformation_types=TRANSFORMATION_TYPES)
+            return render_template('transform.html', title='String Transformer',
+                                   error=error_message, transformation_types=TRANSFORMATION_TYPES)
 
         # Perform transformation
         if transform_type == 'nato':
@@ -330,8 +338,8 @@ def transform_string(input_string=None):
             result = sha256(input_string.encode()).hexdigest()
         else:
             error_message = "Invalid transformation type selected"
-            return render_template('transform.html', title='String Transformer', 
-                                 error=error_message, transformation_types=TRANSFORMATION_TYPES)
+            return render_template('transform.html', title='String Transformer',
+                                   error=error_message, transformation_types=TRANSFORMATION_TYPES)
 
         # Simple session-based caching
         if 'transformations' not in session:
@@ -339,15 +347,17 @@ def transform_string(input_string=None):
         session['transformations'][f"{input_string}_{transform_type}"] = result
         session.modified = True
 
-        return render_template('transform.html', title='String Transformer', 
-                             result=result, transformation_types=TRANSFORMATION_TYPES)
+        return render_template('transform.html', title='String Transformer',
+                               result=result, transformation_types=TRANSFORMATION_TYPES)
 
-    return render_template('transform.html', title='String Transformer', 
-                         transformation_types=TRANSFORMATION_TYPES)
+    return render_template('transform.html', title='String Transformer',
+                           transformation_types=TRANSFORMATION_TYPES)
+
 
 @app.route('/contact')
 def contact():
     return render_template('contact.html', title='Contact Us')
+
 
 @app.route('/cached-transformations')
 def cached_transformations():
@@ -356,6 +366,7 @@ def cached_transformations():
     """
     transformations = session.get('transformations', {})
     return f"Cached transformations: {transformations}"
+
 
 if __name__ == '__main__':
     app.run(debug=True)
