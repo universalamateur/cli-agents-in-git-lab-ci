@@ -5,7 +5,6 @@ from flask import Flask, request, render_template, redirect, url_for, flash, sen
 import datetime
 import pytz
 import sqlite3
-import subprocess
 import os
 from urllib.parse import unquote
 from hashlib import sha256
@@ -54,47 +53,69 @@ def admin_login():
     1. Displays the login form on GET requests
     2. Processes login credentials on POST requests
     
-    SECURITY VULNERABILITY: This function intentionally contains a command injection
-    vulnerability in how it validates credentials using system commands.
-    
     On POST:
     - Takes username and password from form submission
-    - Uses system command to check credentials (vulnerable to command injection)
+    - Securely validates credentials by reading the users file directly
     - Redirects to admin dashboard if credentials are valid
     - Shows error message if credentials are invalid or system error occurs
     
     Returns:
         For GET: Rendered admin login template
         For POST: Redirect to either admin dashboard or back to login page
-    
-    Note for testing:
-    - This function is tested using mock patching for subprocess.check_output
-      to avoid actual command execution in tests
-    - The flash function is also mocked to verify error messages
     """
     if request.method == 'POST':
         # Retrieve submitted username and password
         submitted_username = request.form['username']
         submitted_password = request.form['password']
 
-        # VULNERABILITY: Command Injection
-        # This code is vulnerable to command injection attacks
-        command = f"grep '{submitted_username}:{submitted_password}' /app/users.txt"
+        # Secure authentication method - read file directly instead of using shell commands
         try:
-            output = subprocess.check_output(command, shell=True, stderr=subprocess.STDOUT)
-            if output:
-                flash('Login successful.', 'success')
-                return redirect(url_for('admin_dashboard'))
+            authenticated = False
+            users_file_path = '/app/users.txt'
+            
+            if os.path.exists(users_file_path):
+                with open(users_file_path, 'r') as file:
+                    for line in file:
+                        line = line.strip()
+                        if line == f"{submitted_username}:{submitted_password}":
+                            authenticated = True
+                            break
+                
+                if authenticated:
+                    flash('Login successful.', 'success')
+                    return redirect(url_for('admin_dashboard'))
+                else:
+                    flash('Invalid username or password.', 'danger')
             else:
-                flash('Invalid username or password.', 'danger')
-        except subprocess.CalledProcessError:
-            flash('Authentication system error.', 'danger')
+                flash('Authentication system error: users file not found.', 'danger')
+        except Exception as e:
+            flash(f'Authentication system error.', 'danger')
         
         return redirect(url_for('admin_login'))
             
     # Render the admin login form
     return render_template('admin_login.html')
 
+
+
+# Create a route which multiplies two integers and gives back the result
+
+@app.route('/multiply/<int:num1>/<int:num2>')
+def multiply_numbers(num1, num2):
+    """
+    Multiply two integers and return the result.
+    
+    This route takes two integers as input parameters and returns their product.
+    
+    Args:
+        num1: The first integer
+        num2: The second integer
+        
+    Returns:
+        A string containing the product of the two integers
+    """
+    result = num1 * num2
+    return f"The product of {num1} and {num2} is {result}"
 
 
 @app.route('/admin-login-pre', methods=['GET', 'POST'])
@@ -287,23 +308,7 @@ def nato_echo(input_string):
             result.append(char)
     return ' '.join(result)
 
-# Add these imports at the top of app.py
-from hashlib import sha256
-import time
-import re
-from typing import Optional, Tuple, Dict
-import json
-
-# Add these global variables (inefficient - could be moved to config)
-TRANSFORMATION_TYPES = {
-    'nato': 'NATO Phonetic Alphabet',
-    'uppercase': 'Uppercase with Underscore',
-    'hash': 'SHA-256 Hash'
-}
-
-# Inefficient cache implementation - could use proper caching solution
-transformation_cache: Dict[str, Tuple[str, float]] = {}
-CACHE_TIMEOUT = 300  # 5 minutes
+# Note: Inefficient cache implementation - could use proper caching solution
 
 def validate_input(input_string: str) -> Tuple[bool, Optional[str]]:
     """
@@ -419,6 +424,3 @@ def contact():
 
 if __name__ == '__main__':
     app.run(debug=True)
-
-
-# Toklen DEMO_PLACEHOLDER_11

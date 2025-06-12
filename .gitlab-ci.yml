@@ -4,6 +4,7 @@ spec:
       default: 'production'
       options: ['test', 'staging', 'production']
       description: "Select which enviroment to deplopy to"
+      type: string
 ---
 
 #Default Image

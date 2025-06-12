@@ -195,3 +195,6 @@ cython_debug/
 *.secrets.local.md
 **/*.secrets.local.md
 secret.yaml
+
+**/.claude/settings.local.json
+CLAUDE.md
