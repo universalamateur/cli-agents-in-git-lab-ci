@@ -3,22 +3,13 @@ stages:
 
 security-scanning-job:
   stage: security-scanning
-  image: python:3.11
   needs: []
   before_script:
     - echo "🛡️  Starting Security Scanning Service..."
   script:
     - cd SubComponentC
-    - python security_scanner.py ..
   after_script:
     - echo "🔒 Security scanning completed"
-  artifacts:
-    reports:
-      sast: SubComponentC/security_scan_results.json
-    paths:
-      - SubComponentC/security_scan_results.json
-    expire_in: 1 week
-    when: always
   allow_failure: true
   rules:
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"

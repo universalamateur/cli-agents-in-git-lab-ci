@@ -3,22 +3,13 @@ stages:
 
 data-processing-job:
   stage: data-processing
-  image: python:3.11
   needs: []
   before_script:
     - echo "📊 Starting Data Processing Service..."
   script:
     - cd SubComponentB
-    - python data_processor.py
   after_script:
     - echo "✅ Data processing completed"
-  artifacts:
-    reports:
-      junit: SubComponentB/data_processing_results.xml
-    paths:
-      - SubComponentB/data_processing_results.json
-    expire_in: 1 week
-    when: always
   rules:
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
     - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH

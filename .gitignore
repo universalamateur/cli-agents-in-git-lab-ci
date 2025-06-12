@@ -34,6 +34,10 @@
 ### Aider ###
 .aider*
 
+### Claude ####
+CLAUDE.md
+.CLAUDE*
+
 # Local History for Visual Studio Code
 .history/
 

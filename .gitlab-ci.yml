@@ -88,7 +88,7 @@ include:
       - if: $MANUAL_PIPELINE_TYPE == "Run IaC project"
     local: .gitlab/ci/iac.yml
 
-# Overwriting Stage for CS
+# Overwriting needs for CS
 container_scanning:
   needs: [image:build]
 
