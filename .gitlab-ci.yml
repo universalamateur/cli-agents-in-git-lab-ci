@@ -1,7 +1,8 @@
 spec:
   inputs:
     environment:
-      default: production
+      default: 'production'
+      options: ['test', 'staging', 'production']
 ---
 
 #Default Image
