@@ -38,6 +38,34 @@
 CLAUDE.md
 .CLAUDE*
 
+### GitHub Copilot ###
+.copilot/
+
+### Continue.dev ###
+.continue/
+
+### Windsurf/Cascade ###
+.windsurf/
+.cascade/
+
+### ChatGPT Desktop ###
+.chatgpt/
+
+### Codeium ###
+.codeium/
+
+### Tabnine ###
+.tabnine/
+
+### CodeWhisperer ###
+.aws-codewhisperer/
+
+### Replit AI ###
+.replit/
+
+### Sourcegraph Cody ###
+.sourcegraph/
+
 # Local History for Visual Studio Code
 .history/
 
