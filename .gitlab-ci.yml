@@ -3,7 +3,7 @@ spec:
     environment:
       default: 'production'
       options: ['test', 'staging', 'production']
-      description: "Select which enviroment to deplopy to"
+      description: "Select which environment to deploy to"
       type: string
 ---
 
@@ -271,7 +271,7 @@ deploy:staging:
     - if: $CI_MERGE_REQUEST_ID
       when: never
 
-# Deplo Production Job
+# Deploy Production Job
 deploy:prod:
   stage: '🐍 deploy'
   needs:
