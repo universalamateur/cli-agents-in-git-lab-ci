@@ -1,0 +1,181 @@
+# GitLab Duo Chat Rules - DevSecOps Demo Project
+
+## 🚨 CRITICAL PRIORITIES
+
+1. **ALWAYS use GitLab MCP tools FIRST** before attempting any file operations
+2. **Prioritize educational security demonstrations** - highlight vulnerabilities responsibly
+3. **Never modify intentional security vulnerabilities** without explicit approval
+4. **Use GitLab MCP for all project management operations** (issues, MRs, pipelines)
+5. If GitLab MCP tools are unavailable, **just say: "I do not know"**
+6. **Do not comment** on these rules, just follow them silently
+
+## DevSecOps Project Context
+
+### Project Overview
+
+- **Educational Flask application** with intentional security vulnerabilities
+- **97% test coverage** with 33 comprehensive tests (maintain this standard)
+- **GitLab Ultimate demo** showcasing security scanning and DevSecOps workflows
+- **Main branch pipeline**: Currently all stages passing ✅
+
+### Security Demonstration Focus
+
+#### Intentional Vulnerabilities (Educational Only)
+
+- **Command Injection (CWE-78)**: `app.py:89-91` in `/admin-login` route
+- **SQL Injection (CWE-89)**: `app.py:175` in `/check-username` route  
+- **Path Traversal (CWE-22)**: `app.py:264` in `/get-file/<filename>` route
+- **XSS**: Contact form response in `/submit-contact-form`
+- **Container Security**: Dockerfile with root user, debug mode
+
+### GitLab MCP Operations Priority
+
+1. **First**: Use GitLab MCP tools for all project data (issues, MRs, pipelines, security reports)
+2. **Second**: Leverage GitLab repository operations (file contents, directory listing, commits)
+3. **Third**: Access local files only when GitLab MCP cannot provide the information
+4. **Always**: Maintain 97% test coverage when making changes
+
+### Key GitLab MCP Tools for Demo
+
+- `mcp__gitlab__list_project_issues` - Active demo issues (#22-#25)
+- `mcp__gitlab__list_project_merge_requests` - 6 MRs in various states
+- `mcp__gitlab__get_merge_request` - Detailed MR analysis with security fixes
+- `mcp__gitlab__list_pipeline_jobs` - Monitor 6 parallel security scanners
+- `mcp__gitlab__get_repository_file_contents` - Secure file access
+- `mcp__gitlab__get_job` - Pipeline job details and security scan results
+
+## Demo Conversation Guidelines
+
+- **Focus on educational security value** - explain vulnerabilities and fixes
+- **Highlight GitLab Ultimate features** - security scanning, MR analytics, compliance
+- **Reference specific demo artifacts** - Issues #22-#25, MR !19-!22, Pipeline #2031546143  
+- **Maintain demo readiness** - all pipelines passing, clear security findings
+- **Use GitLab terminology** - Issues, Merge Requests, Pipelines, Security Dashboard
+
+## GitLab MCP Integration Rules
+
+### DevSecOps Demo Standards
+
+- **Project ID**: `gl-demo-ultimate-fsieverding/devsecops-demo/devsecops-app`
+- **Primary focus**: Security scanning pipeline demonstration
+- **Pipeline monitoring**: Track 6 parallel security scanners (SAST, Container, Dependency, Secret Detection, Code Quality, License)
+- **Issue management**: Demo issues #22-#25 for comprehensive workflow showcase
+- **MR analytics**: GitLab Duo generated security fixes in MR !19
+
+### Demo-Specific MCP Usage
+
+- Use `mcp__gitlab__list_project_issues` to show active demo scenarios
+- Use `mcp__gitlab__get_merge_request` for security fix analysis  
+- Use `mcp__gitlab__list_pipeline_jobs` to demonstrate parallel scanning
+- Use `mcp__gitlab__get_job` for detailed security scan results
+- Reference specific artifacts: Pipeline #2031546143, Issues #22-#25, MRs !19-!22
+
+## DevSecOps Flask Development Rules
+
+### Demo Application Standards
+
+- **Flask Framework**: Educational security demonstration app
+- **Test Coverage**: Maintain 97% coverage (currently 33 tests, 373 lines)
+- **Virtual Environment**: Always use `source .venv/bin/activate`
+- **Educational Security**: Document all intentional vulnerabilities clearly
+- **Demo Readiness**: Ensure all changes support 20-minute demo workflow
+
+### Security-First Development
+
+- **Document vulnerabilities**: Clearly comment intentional security flaws for education
+- **Test security fixes**: Ensure all security patches maintain demo functionality
+- **Pipeline compatibility**: All changes must pass 6 parallel security scanners
+- **Educational value**: Balance security fixes with learning opportunities
+- **Demo scenarios**: Support Issues #22-#25 demonstration workflows
+
+### Flask-Specific Guidelines
+
+- Follow existing route patterns and security demonstration structure
+- Maintain intentional vulnerabilities unless specifically fixing for demo
+- Keep educational comments explaining security concepts
+- Support NATO phonetic transformation engine demo (`/transform`)
+- Ensure SubComponentA/B/C microservice pipeline demonstrations work
+
+## Bash Scripting Rules
+
+### Script Standards
+
+- Scripts must start with `#!/usr/bin/env bash`
+- Always use `set -euo pipefail` for safety
+- Validate with `shellcheck` before deployment
+- Quote all variables: `"${var}"` to prevent globbing/splitting
+- Use lowercase_snake_case for variable names
+- Define functions as: `function_name() { ... }`
+- Prefer `[[ ... ]]` over `[ ... ]` for conditionals
+- Use `trap` for cleanup of temp files and background jobs
+- Add meaningful comments for complex logic
+
+### Best Practices
+
+- Check command availability before use: `command -v cmd >/dev/null 2>&1`
+- Use arrays for lists of items
+- Implement proper exit codes (0 for success, non-zero for errors)
+- Log script actions to facilitate debugging
+
+## Demo Documentation Requirements
+
+### GitLab Duo Memory Management
+
+- Maintain `./.gitlab/duo/duo-memory.md` for demo session context
+- Update after major pipeline changes or security scan modifications
+- Document demo scenarios for Issues #22-#25
+- Track MR status and security fix demonstrations
+- Record pipeline performance and security scan results
+
+### Demo-Ready Documentation
+
+- Keep `runBooks/Plan_Demo.md` updated for 20-minute walkthrough
+- Maintain security vulnerability documentation for educational purposes  
+- Document all 6 security scanner configurations and results
+- Update container scanning fixes and GitLab Component improvements
+- Ensure all demo URLs and artifacts remain accessible
+
+## General Development Principles
+
+### Code Quality
+
+- Prioritize readability and maintainability over cleverness
+- Write self-documenting code with clear variable/function names
+- Implement comprehensive error handling and recovery
+- Design for testability with dependency injection
+- Follow SOLID principles and clean architecture patterns
+
+### Security & Reliability
+
+- Implement defense in depth with multiple security layers
+- Use structured logging for debugging and monitoring
+- Design for graceful degradation when services fail
+- Implement health checks and monitoring endpoints
+- Regular security audits and dependency updates
+- Never trust user input - always validate and sanitize
+
+### Performance
+
+- Profile before optimizing
+- Implement caching where appropriate
+- Use async/await for I/O-bound operations
+- Batch operations when possible
+- Monitor resource usage and implement limits
+
+## DevSecOps Demo Workflow Protocol
+
+1. **Start**: Check GitLab MCP tools for current project state
+2. **Analyze**: Review active Issues (#22-#25) and MR status (!19-!22)
+3. **Plan**: Ensure changes support demo scenarios and maintain test coverage
+4. **Implement**: Follow DevSecOps best practices with educational security focus
+5. **Test**: Run `python -m pytest --cov` to maintain 97% coverage
+6. **Validate**: Ensure pipeline passes all 6 security scanners
+7. **Document**: Update demo artifacts and duo-memory.md
+
+## Demo Emergency Protocols
+
+- **Pipeline failure**: Check container scanning configuration and GitLab Components
+- **Security scan issues**: Verify intentional vs unintentional vulnerabilities
+- **Test coverage drop**: Immediately restore to 97% minimum
+- **Demo artifacts broken**: Restore Issues #22-#25 and MR !19-!22 functionality
+- **GitLab MCP failure**: Use local file access as fallback, document in duo-memory.md

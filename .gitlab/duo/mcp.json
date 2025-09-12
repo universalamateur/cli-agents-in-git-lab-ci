@@ -1,0 +1,20 @@
+{
+  "_comment": "MCP Configuration",
+  "_security_warning": "NEVER commit real API tokens or credentials to version control",
+  "mcpServers": {
+    "flag-master-workshop": {
+      "_description": "Primary workshop demo - Local feature flag management server",
+      "_transport": "stdio (local process communication)",
+      "_security": "Low risk - local file-based service only",
+      "command": "/Users/falko/git/duo-mcp-workshop/.venv/bin/python",
+      "args": ["mcp_server.py"],
+      "cwd": "/Users/falko/git/duo-mcp-workshop",
+      "env": {
+        "PYTHONPATH": "/Users/falko/git/duo-mcp-workshop"
+      }
+    },
+        "knowledge-graph": {
+        "url": "http://localhost:27495/mcp"
+        }
+    }
+  }
