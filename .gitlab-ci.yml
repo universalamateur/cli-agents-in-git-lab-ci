@@ -93,7 +93,7 @@ include:
 container_scanning:
   needs: [image:build]
 
-
+# SonarQUb job
 sonarcloud-check:
   image:
     name: sonarsource/sonar-scanner-cli:latest
@@ -106,10 +106,6 @@ sonarcloud-check:
       - .sonar/cache
   script:
     - sonar-scanner
-  only:
-    - merge_requests
-    - master
-    - develop
 
 
 # Build and push container image using Buildah
