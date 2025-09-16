@@ -198,6 +198,7 @@ artifacts:test:
   - pwd
   - ls -la
   script:
+  - exit 1
   - cat artifact-text.txt
   - cat 'artifact-html.html'
   after_script:
