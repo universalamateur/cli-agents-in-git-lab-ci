@@ -43,7 +43,7 @@
       ],
       "env": {
         "SONARQUBE_TOKEN": "",
-        "SONARQUBE_ORG": "gl-demo-ultimate-fsieverding"
+        "SONARQUBE_ORG": "devsecops-demo-1"
       }
     }
   }
