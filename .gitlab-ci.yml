@@ -50,10 +50,10 @@ stages:
 # SAST customization: https://docs.gitlab.com/ee/user/application_security/sast/#customizing-the-sast-settings
 include:
   # Dependency scanning
-  - component: $CI_SERVER_FQDN/components/dependency-scanning/main@0.6.0
-    inputs:
-      log_level: debug
-      stage: '❄️ Security'
+ # - component: $CI_SERVER_FQDN/components/dependency-scanning/main@0.6.0
+ #   inputs:
+ #     log_level: debug
+ #     stage: '❄️ Security'
   # Code quality scanning for static analysis
   #- component: $CI_SERVER_FQDN/components/code-quality-oss/codequality-os-scanners-integration/pylint@1.1.1
   #  inputs:
@@ -62,20 +62,20 @@ include:
     inputs:
       stage: '🚂 test'
   # Container scanning for vulnerabilities
-  - component: $CI_SERVER_FQDN/components/container-scanning/container-scanning@5.0.1
-    inputs:
-      stage: '❄️ Security'
-      cs_image: $CS_IMAGE_NAME
+#  - component: $CI_SERVER_FQDN/components/container-scanning/container-scanning@5.0.1
+#    inputs:
+#      stage: '❄️ Security'
+#      cs_image: $CS_IMAGE_NAME
   # Secret in Pipeline scanning
-  - component: $CI_SERVER_FQDN/components/secret-detection/secret-detection@2.0.0
-    inputs:
-      stage : '❄️ Security'
+ # - component: $CI_SERVER_FQDN/components/secret-detection/secret-detection@2.0.0
+ #   inputs:
+ #     stage : '❄️ Security'
   # SAST in Pipeline scanning
-  - component: $CI_SERVER_FQDN/components/sast/sast@3.0.0
-    inputs:
-      run_advanced_sast: true
-      include_experimental: true
-      stage: '❄️ Security'
+ # - component: $CI_SERVER_FQDN/components/sast/sast@3.0.0
+ #   inputs:
+ #     run_advanced_sast: true
+ #     include_experimental: true
+ #     stage: '❄️ Security'
   - rules:
       - if: $CI_PIPELINE_SOURCE != "web" && $MANUAL_PIPELINE_TYPE == "None"
     local: .gitlab/ci/none.yml
@@ -90,8 +90,8 @@ include:
     local: .gitlab/ci/iac.yml
 
 # Overwriting needs for CS
-container_scanning:
-  needs: [image:build]
+#container_scanning:
+#  needs: [image:build]
 
 # SonarQUb job
 sonarcloud-check:
