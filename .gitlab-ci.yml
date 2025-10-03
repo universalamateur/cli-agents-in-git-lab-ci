@@ -7,10 +7,55 @@ spec:
       type: string
 ---
 
-#Default Image
-image: bash:5.2.26-alpine3.19
+# ============================================================================
+# GitLab CI/CD Pipeline Configuration
+# ============================================================================
+# Strategy: Protected-First with MR-Driven Development
+# This configuration ensures CI/CD runs only on:
+#   - Merge Requests (for code review and testing)
+#   - Protected branches (for integration and deployment)
+#   - Git tags (for releases)
+# ============================================================================
 
-#Global variables
+# ==========================================================================
+# 1. WORKFLOW CONTROL
+# ==========================================================================
+# These rules are evaluated in order. First match wins.
+# If no rules match, no pipeline is created.
+workflow:
+  rules:
+    # Rule 1: Merge Request Pipelines
+    # Creates a detached pipeline for any MR activity (create/update/push) and no double pipelines in a merge request
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    # Rule 2: Tag Pipelines
+    # Triggers for any git tag push (e.g., v1.0.0, release-2024.1)
+    - if: $CI_COMMIT_TAG
+      variables:
+        CS_IMAGE_NAME: $CI_REGISTRY_IMAGE:$CI_COMMIT_TAG
+    # Rule 3: Protected Reference Pipelines
+    # Runs ONLY on protected branches and protected tags
+    - if: $CI_COMMIT_REF_PROTECTED == "true"
+
+# ==========================================================================
+# 2. STAGES
+# ==========================================================================
+stages:
+  - 🛠 build
+  - ❄️ Security
+  - 🚂 test
+  - ⚙️ Run
+  - 🐍 deploy
+  - 🛑 Stop
+  - 📚 cleanup
+
+# ==========================================================================
+# 3. Default Image
+# ==========================================================================
+image: bash:5.3.3-alpine3.22
+
+# ==========================================================================
+# 4. Global variables
+# ==========================================================================
 variables:
   SECURE_LOG_LEVEL: debug
   RUNNER_GENERATE_ARTIFACTS_METADATA: "true"
@@ -37,45 +82,39 @@ variables:
   SONAR_USER_HOME: "${CI_PROJECT_DIR}/.sonar"  # Defines the location of the analysis task cache
   GIT_DEPTH: "0"  # Tells git to fetch all the branches of the project, required by the analysis task
 
-stages:
-  - 🛠 build
-  - ❄️ Security
-  - 🚂 test
-  - ⚙️ Run
-  - 🐍 deploy
-  - 🛑 Stop
-  - 📚 cleanup
 
-# Including Code Quality and advanced SAST
-# SAST customization: https://docs.gitlab.com/ee/user/application_security/sast/#customizing-the-sast-settings
+
+# ==========================================================================
+# 5. includes
+# ==========================================================================
 include:
-  # Dependency scanning
+ # Dependency scanning
  # - component: $CI_SERVER_FQDN/components/dependency-scanning/main@0.6.0
  #   inputs:
  #     log_level: debug
  #     stage: '❄️ Security'
-  # Code quality scanning for static analysis
-  #- component: $CI_SERVER_FQDN/components/code-quality-oss/codequality-os-scanners-integration/pylint@1.1.1
-  #  inputs:
-  #    stage: '🚂 test'
+# Code quality scanning for static analysis
+#  - component: $CI_SERVER_FQDN/components/code-quality-oss/codequality-os-scanners-integration/pylint@1.1.1
+#    inputs:
+#      stage: '🚂 test'
   - component: $CI_SERVER_FQDN/components/code-quality-oss/codequality-os-scanners-integration/flake8@1.1.1
     inputs:
       stage: '🚂 test'
-  # Container scanning for vulnerabilities
+# Container scanning for vulnerabilities
 #  - component: $CI_SERVER_FQDN/components/container-scanning/container-scanning@5.0.1
 #    inputs:
 #      stage: '❄️ Security'
 #      cs_image: $CS_IMAGE_NAME
-  # Secret in Pipeline scanning
- # - component: $CI_SERVER_FQDN/components/secret-detection/secret-detection@2.0.0
- #   inputs:
- #     stage : '❄️ Security'
-  # SAST in Pipeline scanning
- # - component: $CI_SERVER_FQDN/components/sast/sast@3.0.0
- #   inputs:
- #     run_advanced_sast: true
- #     include_experimental: true
- #     stage: '❄️ Security'
+# Secret in Pipeline scanning
+#  - component: $CI_SERVER_FQDN/components/secret-detection/secret-detection@2.0.0
+#    inputs:
+#      stage : '❄️ Security'
+# SAST in Pipeline scanning
+#  - component: $CI_SERVER_FQDN/components/sast/sast@3.0.0
+#    inputs:
+#      run_advanced_sast: true
+#      include_experimental: true
+#      stage: '❄️ Security'
   - rules:
       - if: $CI_PIPELINE_SOURCE != "web" && $MANUAL_PIPELINE_TYPE == "None"
     local: .gitlab/ci/none.yml
