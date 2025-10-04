@@ -254,6 +254,8 @@ SubComponentA:
     include: SubComponentA/.gitlab-ci.yml
     # With this strategy, the parent only succeed if the child succeed too
     strategy: depend
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
 
 # SubComponent B configuration
 SubComponentB:
@@ -263,6 +265,8 @@ SubComponentB:
   trigger:
     include: SubComponentB/.gitlab-ci.yml
     strategy: depend
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
 
 # SubComponent C configuration
 SubComponentC:
@@ -272,6 +276,8 @@ SubComponentC:
   trigger:
     include: SubComponentC/.gitlab-ci.yml
     strategy: depend
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
 
 deploy:package:
   stage: '🐍 deploy'
