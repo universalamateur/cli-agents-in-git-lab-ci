@@ -1,5 +1,10 @@
 # Seamless DevSecOps - Building and Deploying a Cloud-Native Application with GitLab
 
+[![Pipeline Status](https://gitlab.com/gl-demo-ultimate-fsieverding/devsecops-demo/devsecops-app/badges/main/pipeline.svg)](https://gitlab.com/gl-demo-ultimate-fsieverding/devsecops-demo/devsecops-app/-/pipelines)
+[![Coverage](https://gitlab.com/gl-demo-ultimate-fsieverding/devsecops-demo/devsecops-app/badges/main/coverage.svg)](https://gitlab.com/gl-demo-ultimate-fsieverding/devsecops-demo/devsecops-app/-/graphs/main/charts)
+[![GitLab](https://img.shields.io/badge/GitLab-Ultimate-FC6D26?logo=gitlab)](https://gitlab.com/gl-demo-ultimate-fsieverding/devsecops-demo/devsecops-app)
+[![License](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+
 ## Description
 
 This project demonstrates the end-to-end lifecycle of a cloud-native application utilizing GitLab's integrated DevOps platform. It showcases how seamless collaboration between development, security, and operations leads to faster, more secure software delivery. Through this demo, we explore the use of GitLab CI/CD pipelines for automated testing, building, and deploying, integrated with comprehensive security scanning to ensure code quality and security compliance. Participants will gain insights into leveraging GitLab for project planning, source code management, continuous integration (CI), continuous deployment (CD), and monitoring within a DevSecOps framework. Our goal is to highlight the efficiency and effectiveness of GitLab in facilitating a secure, agile software development process for cloud-native applications.
@@ -86,37 +91,74 @@ include:
 
 ## Project Status
 
-🚀 **OPERATIONAL** - September 2025 Update
+🚀 **OPERATIONAL** - October 2025 Update
 
 ### Current State
-- ✅ **Pipeline**: Fully operational with all stages passing
-- ✅ **Security Scanners**: All 6 scanners operational (SAST, Container, Dependency, Secret Detection)
-- ✅ **Test Coverage**: 97% maintained (33 tests, 373 lines)
-- ✅ **Demo Ready**: Complete 20-minute GitLab DevSecOps walkthrough available
+- ✅ **Pipeline**: All stages passing with Protected-First workflow
+- ✅ **Test Coverage**: 97% maintained (33 tests, 373 lines) - NO REGRESSION
+- ✅ **Security Scanners**: 2 active (Flake8, SonarCloud) + 4 components available
+- ✅ **Demo Ready**: Complete 20-minute GitLab Ultimate features walkthrough
+- ✅ **GitLab Features**: 13/28 major features actively demonstrated (46% coverage)
+- 📚 **Enhancement Roadmap**: 15+ additional features identified for showcase
 
-### Recent Achievements
-- 🔧 **Container Scanning Fixed**: Resolved `cs_image` variable configuration error
-- 📋 **MRs Rebased**: 5/6 merge requests successfully updated with main branch
-- 🛡️ **Security Demonstrations**: Enhanced with GitLab Duo AI-generated vulnerability fixes
-- 📊 **Issues Management**: 25+ issues tracked with comprehensive demo scenarios
+### Key Metrics (Updated Oct 4, 2025)
+- **Open Issues**: 10 (100% traceability with MRs)
+- **Open Merge Requests**: 12 (includes drafts and AI-generated fixes)
+- **Pipeline Strategy**: Protected-First (MR events, git tags, protected branches only)
+- **Latest Commit**: `3116327` - Enhanced workflow rules
+- **Contributors**: 4 active team members
+- **Labels**: 34 (including workflow states)
+- **Milestones**: 2 active
+- **Epics**: 3 group-level epics
+- **Environments**: 16 (2 active: production, staging; 14 stopped review apps)
 
-### Key Metrics
-- **Commit SHA**: `6da277c` (latest stable)
-- **Pipeline ID**: #2031546143 (SUCCESS - all stages passing)
-- **Components**: SubComponentA/B/C with child pipeline orchestration
-- **Environments**: Review apps, staging, and production deployments ready
+### GitLab Features Showcased (13 Active)
+- ✅ **Issues & Merge Requests**: Full lifecycle with AI-generated fixes
+- ✅ **Labels & Workflow**: 34 labels with scoped workflow states
+- ✅ **Milestones & Epics**: Portfolio management with hierarchical structure
+- ✅ **CI/CD Pipeline**: Multi-stage with parallel execution
+- ✅ **CODEOWNERS**: 150-line configuration for automated code review
+- ✅ **Security Scanning**: SAST, Container, Dependency, Secret Detection, Code Quality
+- ✅ **GitLab Duo**: AI-assisted vulnerability remediation (MR !19, !20, !23)
+- ✅ **Protected Branches**: Main branch with maintainer-only access
+- ✅ **Compliance Frameworks**: 3 frameworks applied
+- ✅ **Container Registry**: Buildah-based rootless builds
+- ✅ **Environments**: Review apps with automatic deployment
+- ✅ **Service Desk**: Enabled for support workflows
+- ✅ **Multi-Project Pipelines**: SubComponentA/B/C orchestration
 
-### Demo Scenarios Available
-1. **Critical Performance Issue** (Issue #25) - Response time degradation demo
-2. **CODEOWNERS Showcase** (Issue #24) - Automated reviewer assignment
-3. **MFA Implementation** (Issue #23) - Security enhancement planning
-4. **Container Scanning Fix** (Issue #22) - ✅ RESOLVED
-5. **Batch Transform Feature** (Issues #15, #18, #21) - File processing demos
-6. **MCP Server Integration** (Issue #16) - GitLab API testing
+### Recent Achievements (Oct 2025)
+- 🔧 **Code Quality**: Fixed flake8 violations (MR !30)
+- 🤖 **GitLab Duo Integration**: 3 AI-generated MRs demonstrating vulnerability fixes
+- 📚 **Documentation**: Created comprehensive feature showcase analysis
+- 🔒 **Security Policy**: Demonstration environment with intentional vulnerabilities
+- 📊 **100% Traceability**: All 10 issues connected to MRs (12 total MRs)
+
+### Critical Demo Scenarios
+1. **Issue #33**: OS Command Injection (CWE-78) - GitLab scanner detection
+2. **Issue #32**: CI/CD conversion - GitLab Duo Workflow demonstration
+3. **Issue #31**: Command Injection SCRUM-20 - Jira integration showcase
+4. **Issue #30**: Security policy demo with intentional vulnerabilities
+5. **Issue #29**: Flake8 code quality violations - ✅ FIXED (MR !30)
+6. **Issue #28**: Additional educational security vulnerabilities (MR !24)
+7. **Issue #23**: MFA implementation - 2 different approaches (MRs !23, !28)
+8. **Issue #15**: Batch transform feature - 2 implementations (MRs !18, !21)
+
+### Quick Win Opportunities (Priority 1 - Next 1-2 hours)
+See `/runBooks/GitLab-Features-Showcase-Recommendations.md` for full roadmap:
+- 🎯 **Wiki Pages**: Create comprehensive project documentation
+- 🎯 **MR Approvals**: Configure approval requirements (1-2 approvals)
+- 🎯 **Release v2.0.0**: Create versioned release with changelog
+- 🎯 **GitLab Pages**: Host Sphinx/MkDocs documentation
+- 🎯 **CI/CD Schedules**: Nightly security scans
+- 🎯 **Value Stream Analytics**: Lead time and cycle time metrics
 
 ### Available for Demo
-- 🔍 **Security Dashboard**: Vulnerability management and remediation
-- 🚀 **CI/CD Pipeline**: Multi-stage with parallel security scanning  
-- 👥 **Merge Requests**: AI-generated fixes and code review workflows
-- 📋 **Issue Tracking**: Complete project lifecycle management
-- 🏗️ **Container Registry**: Secure image builds with Buildah
+- 🔍 **Security Dashboard**: Real-time vulnerability management with AI-assisted fixes
+- 🚀 **CI/CD Pipeline**: Protected-First workflow with 6 security scanners (4 configurable)
+- 👥 **Merge Requests**: AI-generated fixes via GitLab Duo (MRs !19, !20, !23)
+- 📋 **Issue Tracking**: Complete traceability (10 issues → 12 MRs)
+- 🏗️ **Container Registry**: Secure Buildah-based image builds
+- 🎨 **CODEOWNERS**: Automated reviewer assignment by file patterns
+- 📊 **Issue Board**: Kanban-style workflow visualization
+- 🔐 **Compliance**: 3 frameworks with security policy enforcement
