@@ -40,6 +40,7 @@ workflow:
 # 2. STAGES
 # ==========================================================================
 stages:
+  - .pre
   - 🛠 build
   - ❄️ Security
   - 🚂 test
@@ -132,6 +133,102 @@ include:
 #container_scanning:
 #  needs: [image:build]
 
+# ==========================================================================
+# 6. MERGE REQUEST QUALITY GATE
+# ==========================================================================
+# Job: Polls the GitLab API for detailed merge status
+# Purpose: Ensures MR is mergeable before proceeding with pipeline
+# Source: Adapted from https://gitlab.com/universalamateur1/mergeguard
+check-merge-status:
+  stage: .pre
+  image: alpine:latest
+  variables:
+    GIT_STRATEGY: none
+  before_script:
+    - apk add --no-cache curl jq diffutils
+  script:
+    - |
+      set -euo pipefail
+      echo "🔍 [API Check] Checking merge request !${CI_MERGE_REQUEST_IID} for mergeability..."
+
+      # --- Configuration ---
+      POLL_INTERVAL=10
+      TIMEOUT=180
+      MAX_ATTEMPTS=$(( ${TIMEOUT} / ${POLL_INTERVAL} ))
+      API_URL="${CI_API_V4_URL}/projects/${CI_PROJECT_ID}/merge_requests/${CI_MERGE_REQUEST_IID}"
+
+      # --- Initial API Call ---
+      echo "Fetching initial MR data and triggering a status recheck..."
+      PREVIOUS_RESPONSE=$(curl --silent --show-error --fail \
+        -H "JOB-TOKEN: ${CI_JOB_TOKEN}" "${API_URL}?with_merge_status_recheck=true" | jq --sort-keys .)
+
+      echo "------------------- Initial Merge Request State -------------------"
+      echo "${PREVIOUS_RESPONSE}"
+      echo "---------------------------------------------------------------------"
+
+      # --- Polling Loop ---
+      for i in $(seq 1 $MAX_ATTEMPTS); do
+        if [ $i -gt 1 ]; then
+          sleep ${POLL_INTERVAL}
+          echo -e "\nAttempt ${i}/${MAX_ATTEMPTS}: Re-querying MR status..."
+          CURRENT_RESPONSE=$(curl --silent --show-error --fail \
+            -H "JOB-TOKEN: ${CI_JOB_TOKEN}" "${API_URL}" | jq --sort-keys .)
+
+          echo "🔄 Diffs from previous state:"
+          diff -u <(echo "${PREVIOUS_RESPONSE}") <(echo "${CURRENT_RESPONSE}") || true
+
+          PREVIOUS_RESPONSE="${CURRENT_RESPONSE}"
+        else
+          echo -e "\nAttempt 1/${MAX_ATTEMPTS}: Analyzing initial MR status..."
+          CURRENT_RESPONSE="${PREVIOUS_RESPONSE}"
+        fi
+
+        DETAILED_STATUS=$(echo "${CURRENT_RESPONSE}" | jq -r '.detailed_merge_status')
+        echo "🔖 Current detailed_merge_status: ${DETAILED_STATUS}"
+
+        case "${DETAILED_STATUS}" in
+          "mergeable")
+            echo "✅ [API Check] Success: MR is mergeable. Pipeline can proceed."
+            exit 0
+            ;;
+          "conflict" | "need_rebase")
+            echo "❌ [API Check] Fatal Error: MR has a hard conflict. To fix, please '${DETAILED_STATUS}' the source branch."
+            exit 1
+            ;;
+          "not_approved")
+            echo "⚠️ [API Check] Warning: MR is missing required approvals, but pipeline will continue."
+            echo "Note: Merge will be blocked until approvals are received."
+            exit 0
+            ;;
+          "security_policy_violations")
+            echo "⚠️ [API Check] Warning: MR has security policy violations, but pipeline will continue."
+            echo "Note: Merge will be blocked until security findings are resolved or approved."
+            exit 0
+            ;;
+          "discussions_not_resolved" | "requested_changes" | "merge_request_blocked" | "not_open" | "jira_association_missing" | "locked_paths" | "locked_lfs_files" | "title_regex" | "commits_status")
+            echo "❌ [API Check] Policy Error: MR is blocked by a project policy: '${DETAILED_STATUS}'. Please resolve the issue in the MR view."
+            exit 1
+            ;;
+          "draft_status" | "ci_still_running")
+            SIMPLE_STATUS=$(echo "${CURRENT_RESPONSE}" | jq -r '.merge_status')
+            if [ "${SIMPLE_STATUS}" == "can_be_merged" ]; then
+              echo "✅ [API Check] Success: Status is '${DETAILED_STATUS}', but MR is otherwise mergeable. Continuing."
+              exit 0
+            else
+              echo "⏳ [API Check] Status is '${DETAILED_STATUS}' and not yet mergeable. Continuing to poll..."
+            fi
+            ;;
+          *)
+            echo "⏳ [API Check] Status is '${DETAILED_STATUS}'. This is a transitional state. Waiting for next poll..."
+            ;;
+        esac
+      done
+
+      echo "⏰ [API Check] Error: Timed out waiting for a terminal merge status."
+      exit 1
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+
 # SonarQUb job
 sonarcloud-check:
   image:
@@ -152,12 +249,19 @@ image:build:
   stage: '🛠 build'
   needs: []
   image: quay.io/buildah/stable  # Use Buildah for OCI-compliant container builds
+  interruptible: true
+  cache:
+    key: "buildah-${CI_COMMIT_REF_SLUG}"
+    paths:
+      - .cache/buildah
   variables:
     # Use vfs with buildah. Docker offers overlayfs as a default, but Buildah
     # cannot stack overlayfs on top of another overlayfs filesystem.
     STORAGE_DRIVER: vfs
     # Write all image metadata in the docker format, not the standard OCI format.
     BUILDAH_FORMAT: docker
+    # Cache directory for Buildah
+    BUILDAH_ISOLATION: chroot
   before_script:
     # Authenticate with GitLab container registry
     - echo "$CI_REGISTRY_PASSWORD" | buildah login -u "$CI_REGISTRY_USER" --password-stdin $CI_REGISTRY
@@ -173,6 +277,11 @@ vanilla:build-job:
   stage: '🛠 build'
   needs: []
   image: "python:latest"
+  interruptible: true
+  cache:
+    key: "pip-${CI_COMMIT_REF_SLUG}"
+    paths:
+      - .cache/pip
   script:
     - "pip install -r requirements.txt"
     - "pip install pipdeptree"
@@ -182,40 +291,39 @@ vanilla:build-job:
     access: developer
     paths: ["**/pipdeptree.json"]
 
-artifacts:build-job:
+# Build static site for GitLab Pages deployment
+build-static:
+  image: python:3.11-slim-buster
   stage: '🛠 build'
   needs: []
-  before_script:
-  - echo "First I go"
+  interruptible: true
+  cache:
+    key: "pip-${CI_COMMIT_REF_SLUG}"
+    paths:
+      - .cache/pip
   script:
-  - echo "Then me in the midle"
-  - echo "An Artifact" > artifact-text.txt
-  - echo "<!DOCTYPE html><html><head><title>My Mini HTML Artifact</title></head><body><h1>Hello
-    Report!</h1></body></html>" > artifact-html.html
-  after_script:
-  - echo "Then me at the end"
+    - pip3 install -r requirements.txt
+    - python3 freezer.py || true  # Hacky workaround: Flask-Frozen throws errors on POST routes
+    - mv build public  # GitLab Pages requires "public" directory
   artifacts:
     paths:
-    - artifact-text.txt
-    - artifact-html.html
-    expire_in: 1 hour
-    expose_as: HTML Report in MR
-
-vanilla:test:
-  stage: '🚂 test'
-  needs:
-  - vanilla:build-job
-  script:
-  - echo "This job tests something"
+      - public
+    expire_in: 1 week
 
 Functional:tests:
   stage: '🚂 test'
   needs: []
+  dependencies: []
   image: python:3.11
+  interruptible: true
+  cache:
+    key: "pip-${CI_COMMIT_REF_SLUG}"
+    paths:
+      - .cache/pip
   coverage: '/TOTAL.*? (100(?:\.0+)?\%|[1-9]?\d(?:\.\d+)?\%)$/'
   script:
     - pip install -r requirements.txt
-    - PYTHONPATH=. 
+    - PYTHONPATH=.
     - pip install pytest pytest-cov
     - PYTHONPATH=. pytest --cov --cov-report term --cov-report xml:coverage.xml --junit-xml=junit.xml
   artifacts:
@@ -229,25 +337,11 @@ Functional:tests:
         path: coverage.xml
       junit: junit.xml
 
-artifacts:test:
-  stage: '🚂 test'
-  needs:
-  - artifacts:build-job
-  before_script:
-  - pwd
-  - ls -la
-  script:
-#  - exit 1
-  - cat artifact-text.txt
-  - cat 'artifact-html.html'
-  after_script:
-  - echo "Artifact is tested!"
-
 # SubComponent A Runs
 SubComponentA:
   stage: '⚙️ Run'
   needs:
-  - artifacts:test
+    - Functional:tests
   # `trigger` is the keyword to create a child pipeline
   trigger:
     # Include the configuration file of the child pipeline
@@ -261,7 +355,7 @@ SubComponentA:
 SubComponentB:
   stage: '⚙️ Run'
   needs:
-  - artifacts:test
+    - Functional:tests
   trigger:
     include: SubComponentB/.gitlab-ci.yml
     strategy: depend
@@ -272,7 +366,7 @@ SubComponentB:
 SubComponentC:
   stage: '⚙️ Run'
   needs:
-  - artifacts:test
+    - Functional:tests
   trigger:
     include: SubComponentC/.gitlab-ci.yml
     strategy: depend
@@ -291,58 +385,50 @@ deploy:package:
 #    - python -m build
 #    - TWINE_PASSWORD=${CI_JOB_TOKEN} TWINE_USERNAME=gitlab-ci-token python -m twine upload --repository-url ${CI_API_V4_URL}/projects/${CI_PROJECT_ID}/packages/pypi dist/*
 
-# Deploy a review app
-deploy:review_app:
+# Deploy static site to GitLab Pages (production)
+pages:
   stage: '🐍 deploy'
   needs:
-  - vanilla:build-job
-  - artifacts:test
+    - build-static
+  variables:
+    GIT_STRATEGY: none
   script:
-    - echo "Deploy a review app"
-  environment:
-    name: review/$CI_COMMIT_REF_SLUG
-    url: https://$CI_ENVIRONMENT_SLUG.example.com
-    on_stop: stop_review
+    - echo "Deploying to GitLab Pages at $CI_PAGES_URL"
+  artifacts:
+    paths:
+      - public
   rules:
     - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
-      when: never
 
-
-# Stop the review app
-stop_review:
+# Create GitLab Pages review app for merge requests
+create-pages-review-app:
   stage: '🐍 deploy'
+  needs:
+    - build-static
   script:
-    - echo "Remove review app"
+    - echo "Deploying Pages review app for MR ${CI_MERGE_REQUEST_IID}"
+    - echo "Review app URL ${CI_PAGES_URL}"
+  pages:
+    publish: public
+    path_prefix: "mr-$CI_MERGE_REQUEST_IID"
   environment:
-    name: review/$CI_COMMIT_REF_SLUG
+    name: "Pages Review MR ${CI_MERGE_REQUEST_IID}"
+    url: $CI_PAGES_URL
+    on_stop: stop_pages_review_app
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+
+# Stop GitLab Pages review app
+stop_pages_review_app:
+  stage: '🛑 Stop'
+  variables:
+    GIT_STRATEGY: none
+  script:
+    - echo "Stopping Pages review app for MR !$CI_MERGE_REQUEST_IID"
+  dependencies: []
+  environment:
+    name: "Pages Review MR ${CI_MERGE_REQUEST_IID}"
     action: stop
-
-
-# Deploy Stagin Job
-deploy:staging:
-  stage: '🐍 deploy'
-  needs:
-  - vanilla:build-job
-  - artifacts:test
-  script:
-    - echo "Deploy to staging server"
-  environment:
-    name: staging
-    url: https://staging.example.com
   rules:
-    - if: $CI_MERGE_REQUEST_ID
-      when: never
-
-# Deploy Production Job
-deploy:prod:
-  stage: '🐍 deploy'
-  needs:
-  - vanilla:build-job
-  - artifacts:test
-  script:
-  - echo "This job deploys something from the $CI_COMMIT_BRANCH branch."
-  environment:
-    name: production
-    url: https://example.com
-  rules:
-    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+      when: manual

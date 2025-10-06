@@ -234,16 +234,17 @@ def test_numbers_and_symbols(client):
 def test_empty_string(client):
     """
     Test the NATO echo route with an empty string.
-    
-    Verifies that the nato-echo route returns an error message
-    when given an empty input.
-    
+
+    Verifies that the nato-echo route returns informative HTML
+    when given an empty input (for Flask-Frozen static site compatibility).
+
     Args:
         client: Flask test client
     """
     response = client.get('/nato-echo/')
-    assert response.status_code == 400
-    assert response.data.decode() == "Error: Input string is empty"
+    assert response.status_code == 200
+    assert b'NATO Phonetic Alphabet Converter' in response.data
+    assert b'Enter text in the URL: /nato-echo/YOUR_TEXT' in response.data
 
 def test_specific_input_hh(client):
     """
