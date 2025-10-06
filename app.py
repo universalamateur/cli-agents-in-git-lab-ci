@@ -184,7 +184,15 @@ def check_username():
             return f"Username '{username}' is present in the database"
 
         return f"Username '{username}' is not present in the database"
-    return render_template('check_username.html')
+    # Return simple HTML instead of template (for Flask-Frozen compatibility)
+    return '''
+    <!DOCTYPE html>
+    <html><head><title>Check Username - Demo</title></head>
+    <body><h1>Check Username (SQL Injection Demo)</h1>
+    <p><strong>Note:</strong> This route contains intentional SQL injection vulnerability (CWE-89) for educational purposes.</p>
+    <p>This demo route is not included in the static GitLab Pages deployment for security reasons.</p>
+    </body></html>
+    '''
 
 
 @app.route('/admin-dashboard')
@@ -329,7 +337,13 @@ def transform_string(input_string=None):
     if input_string is not None:
         decoded_input = unquote(input_string) if input_string else ''
         if not decoded_input:
-            return "Error: Input string is empty", 400
+            # Return simple HTML for empty input (for Flask-Frozen compatibility)
+            return '''<!DOCTYPE html>
+            <html><head><title>NATO Phonetic Converter</title></head>
+            <body><h1>NATO Phonetic Alphabet Converter</h1>
+            <p>Enter text in the URL: /nato-echo/YOUR_TEXT</p>
+            <p>Example: <a href="/nato-echo/HELLO">/nato-echo/HELLO</a></p>
+            </body></html>''', 200
         result = convert_to_nato(decoded_input)
         return result
 
