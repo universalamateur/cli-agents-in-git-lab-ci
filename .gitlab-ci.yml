@@ -61,10 +61,8 @@ kilocode:auto-fix-vulnerability:
   stage: 🤖 remediation
   image: node:20-alpine
   
-  # Depends on GitLab Advanced SAST job to get vulnerability report
-  needs:
-    - job: semgrep-sast
-      artifacts: true
+  # Note: This job will automatically download gl-sast-report.json artifact
+  # from any SAST job in the previous stage (no explicit needs required)
   
   before_script:
     # Install system dependencies
