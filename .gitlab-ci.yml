@@ -79,21 +79,6 @@ include:
 sast:
   stage: '❄️ Security'
 
-# SonarQUb job
-sonarcloud-check:
-  image:
-    name: sonarsource/sonar-scanner-cli:latest
-    entrypoint: [""]
-  stage: '❄️ Security'
-  needs: []
-  cache:
-    key: "${CI_JOB_NAME}"
-    paths:
-      - .sonar/cache
-  script:
-    - sonar-scanner
-
-
 # Build and push container image using Buildah
 image:build:
   stage: '🛠 build'
