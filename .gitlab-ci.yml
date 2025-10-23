@@ -44,7 +44,7 @@ stages:
   - 🛠 build
   - ❄️ Security
   - 🚂 test
-  - ⚙️ Run
+  - ⚙️ Agent Run
   - 🐍 deploy
   - 🛑 Stop
   - 📚 cleanup
@@ -62,172 +62,22 @@ variables:
   RUNNER_GENERATE_ARTIFACTS_METADATA: "true"
   PIP_CACHE_DIR: "$CI_PROJECT_DIR/.cache/pip"
   CS_IMAGE_NAME: "${CI_REGISTRY_IMAGE}:${CI_COMMIT_SHA}"
-  MANUAL_PIPELINE_TYPE:
-    description: "Select which job to execute"
-    value: None
-    options:
-      - None
-      - Deploy to production
-      - Refresh tokens
-      - Run IaC project
-  HOST_NAME:
-    description: Select a host name to deploy
-    value: web-dev-01
-    options:
-      - web-dev-01
-      - web-dev-02
-      - web-dev-03
-      - web-prod-01
-      - web-prod-02
-      - web-prod-03
   SONAR_USER_HOME: "${CI_PROJECT_DIR}/.sonar"  # Defines the location of the analysis task cache
   GIT_DEPTH: "0"  # Tells git to fetch all the branches of the project, required by the analysis task
-
-
+  GITLAB_ADVANCED_SAST_ENABLED: 'true'
 
 # ==========================================================================
 # 5. includes
 # ==========================================================================
 include:
- # Dependency scanning
- # - component: $CI_SERVER_FQDN/components/dependency-scanning/main@0.6.0
- #   inputs:
- #     log_level: debug
- #     stage: '❄️ Security'
-# Code quality scanning for static analysis
-#  - component: $CI_SERVER_FQDN/components/code-quality-oss/codequality-os-scanners-integration/pylint@1.1.1
-#    inputs:
-#      stage: '🚂 test'
   - component: $CI_SERVER_FQDN/components/code-quality-oss/codequality-os-scanners-integration/flake8@1.1.1
     inputs:
       stage: '🚂 test'
-# Container scanning for vulnerabilities
-#  - component: $CI_SERVER_FQDN/components/container-scanning/container-scanning@5.0.1
-#    inputs:
-#      stage: '❄️ Security'
-#      cs_image: $CS_IMAGE_NAME
-# Secret in Pipeline scanning
-#  - component: $CI_SERVER_FQDN/components/secret-detection/secret-detection@2.0.0
-#    inputs:
-#      stage : '❄️ Security'
-# SAST in Pipeline scanning
-#  - component: $CI_SERVER_FQDN/components/sast/sast@3.0.0
-#    inputs:
-#      run_advanced_sast: true
-#      include_experimental: true
-#      stage: '❄️ Security'
-  - rules:
-      - if: $CI_PIPELINE_SOURCE != "web" && $MANUAL_PIPELINE_TYPE == "None"
-    local: .gitlab/ci/none.yml
-  - rules:
-      - if: $MANUAL_PIPELINE_TYPE == "Deploy to production"
-    local: .gitlab/ci/manual-deploy.yml
-  - rules:
-      - if: $MANUAL_PIPELINE_TYPE == "Refresh tokens"
-    local: .gitlab/ci/refresh.yml
-  - rules:
-      - if: $MANUAL_PIPELINE_TYPE == "Run IaC project"
-    local: .gitlab/ci/iac.yml
+  - template: Jobs/SAST.gitlab-ci.yml
 
-# Overwriting needs for CS
-#container_scanning:
-#  needs: [image:build]
-
-# ==========================================================================
-# 6. MERGE REQUEST QUALITY GATE
-# ==========================================================================
-# Job: Polls the GitLab API for detailed merge status
-# Purpose: Ensures MR is mergeable before proceeding with pipeline
-# Source: Adapted from https://gitlab.com/universalamateur1/mergeguard
-check-merge-status:
-  stage: .pre
-  image: alpine:latest
-  variables:
-    GIT_STRATEGY: none
-  before_script:
-    - apk add --no-cache curl jq diffutils
-  script:
-    - |
-      set -euo pipefail
-      echo "🔍 [API Check] Checking merge request !${CI_MERGE_REQUEST_IID} for mergeability..."
-
-      # --- Configuration ---
-      POLL_INTERVAL=10
-      TIMEOUT=180
-      MAX_ATTEMPTS=$(( ${TIMEOUT} / ${POLL_INTERVAL} ))
-      API_URL="${CI_API_V4_URL}/projects/${CI_PROJECT_ID}/merge_requests/${CI_MERGE_REQUEST_IID}"
-
-      # --- Initial API Call ---
-      echo "Fetching initial MR data and triggering a status recheck..."
-      PREVIOUS_RESPONSE=$(curl --silent --show-error --fail \
-        -H "JOB-TOKEN: ${CI_JOB_TOKEN}" "${API_URL}?with_merge_status_recheck=true" | jq --sort-keys .)
-
-      echo "------------------- Initial Merge Request State -------------------"
-      echo "${PREVIOUS_RESPONSE}"
-      echo "---------------------------------------------------------------------"
-
-      # --- Polling Loop ---
-      for i in $(seq 1 $MAX_ATTEMPTS); do
-        if [ $i -gt 1 ]; then
-          sleep ${POLL_INTERVAL}
-          echo -e "\nAttempt ${i}/${MAX_ATTEMPTS}: Re-querying MR status..."
-          CURRENT_RESPONSE=$(curl --silent --show-error --fail \
-            -H "JOB-TOKEN: ${CI_JOB_TOKEN}" "${API_URL}" | jq --sort-keys .)
-
-          echo "🔄 Diffs from previous state:"
-          diff -u <(echo "${PREVIOUS_RESPONSE}") <(echo "${CURRENT_RESPONSE}") || true
-
-          PREVIOUS_RESPONSE="${CURRENT_RESPONSE}"
-        else
-          echo -e "\nAttempt 1/${MAX_ATTEMPTS}: Analyzing initial MR status..."
-          CURRENT_RESPONSE="${PREVIOUS_RESPONSE}"
-        fi
-
-        DETAILED_STATUS=$(echo "${CURRENT_RESPONSE}" | jq -r '.detailed_merge_status')
-        echo "🔖 Current detailed_merge_status: ${DETAILED_STATUS}"
-
-        case "${DETAILED_STATUS}" in
-          "mergeable")
-            echo "✅ [API Check] Success: MR is mergeable. Pipeline can proceed."
-            exit 0
-            ;;
-          "conflict" | "need_rebase")
-            echo "❌ [API Check] Fatal Error: MR has a hard conflict. To fix, please '${DETAILED_STATUS}' the source branch."
-            exit 1
-            ;;
-          "not_approved")
-            echo "⚠️ [API Check] Warning: MR is missing required approvals, but pipeline will continue."
-            echo "Note: Merge will be blocked until approvals are received."
-            exit 0
-            ;;
-          "security_policy_violations")
-            echo "⚠️ [API Check] Warning: MR has security policy violations, but pipeline will continue."
-            echo "Note: Merge will be blocked until security findings are resolved or approved."
-            exit 0
-            ;;
-          "discussions_not_resolved" | "requested_changes" | "merge_request_blocked" | "not_open" | "jira_association_missing" | "locked_paths" | "locked_lfs_files" | "title_regex" | "commits_status")
-            echo "❌ [API Check] Policy Error: MR is blocked by a project policy: '${DETAILED_STATUS}'. Please resolve the issue in the MR view."
-            exit 1
-            ;;
-          "draft_status" | "ci_still_running")
-            SIMPLE_STATUS=$(echo "${CURRENT_RESPONSE}" | jq -r '.merge_status')
-            if [ "${SIMPLE_STATUS}" == "can_be_merged" ]; then
-              echo "✅ [API Check] Success: Status is '${DETAILED_STATUS}', but MR is otherwise mergeable. Continuing."
-              exit 0
-            else
-              echo "⏳ [API Check] Status is '${DETAILED_STATUS}' and not yet mergeable. Continuing to poll..."
-            fi
-            ;;
-          *)
-            echo "⏳ [API Check] Status is '${DETAILED_STATUS}'. This is a transitional state. Waiting for next poll..."
-            ;;
-        esac
-      done
-
-      echo "⏰ [API Check] Error: Timed out waiting for a terminal merge status."
-      exit 1
-  rules:
-    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+# SAST Override
+sast:
+  stage: '❄️ Security'
 
 # SonarQUb job
 sonarcloud-check:
@@ -271,25 +121,6 @@ image:build:
 #    - buildah tag $CS_IMAGE_NAME $CI_REGISTRY_IMAGE:latest  # Tag as latest for easier reference
 #    - buildah push $CI_REGISTRY_IMAGE:latest  # Push latest tag
     - echo "Image name is $CS_IMAGE_NAME"
-
-
-vanilla:build-job:
-  stage: '🛠 build'
-  needs: []
-  image: "python:latest"
-  interruptible: true
-  cache:
-    key: "pip-${CI_COMMIT_REF_SLUG}"
-    paths:
-      - .cache/pip
-  script:
-    - "pip install -r requirements.txt"
-    - "pip install pipdeptree"
-    - "pipdeptree --json > pipdeptree.json"
-  artifacts:
-    when: on_success
-    access: developer
-    paths: ["**/pipdeptree.json"]
 
 # Build static site for GitLab Pages deployment
 build-static:
@@ -336,42 +167,6 @@ Functional:tests:
         coverage_format: cobertura
         path: coverage.xml
       junit: junit.xml
-
-# SubComponent A Runs
-SubComponentA:
-  stage: '⚙️ Run'
-  needs:
-    - Functional:tests
-  # `trigger` is the keyword to create a child pipeline
-  trigger:
-    # Include the configuration file of the child pipeline
-    include: SubComponentA/.gitlab-ci.yml
-    # With this strategy, the parent only succeed if the child succeed too
-    strategy: depend
-  rules:
-    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
-
-# SubComponent B configuration
-SubComponentB:
-  stage: '⚙️ Run'
-  needs:
-    - Functional:tests
-  trigger:
-    include: SubComponentB/.gitlab-ci.yml
-    strategy: depend
-  rules:
-    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
-
-# SubComponent C configuration
-SubComponentC:
-  stage: '⚙️ Run'
-  needs:
-    - Functional:tests
-  trigger:
-    include: SubComponentC/.gitlab-ci.yml
-    strategy: depend
-  rules:
-    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
 
 deploy:package:
   stage: '🐍 deploy'
