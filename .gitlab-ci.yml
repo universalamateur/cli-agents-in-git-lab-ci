@@ -33,38 +33,83 @@ variables:
 # ==========================================================================
 # INCLUDES
 # ==========================================================================
+# Include GitLab security scanning templates
+# - SAST.gitlab-ci.yml: Includes semgrep-sast and gitlab-advanced-sast jobs
+# - Dependency-Scanning.gitlab-ci.yml: Scans dependencies for known vulnerabilities
 include:
   - template: Jobs/SAST.gitlab-ci.yml
+  - template: Jobs/Dependency-Scanning.gitlab-ci.yml
+
+# Disable semgrep-sast job by preventing it from running
+semgrep-sast:
+  rules:
+    - when: never
 
 # ==========================================================================
-# KILOCODE AI AUTO-REMEDIATION
+# KILOCODE AI SECURITY ANALYSIS
 # ==========================================================================
-# This job consumes the gl-sast-report.json artifact from GitLab Advanced SAST
-# and uses Kilocode AI to read and summrize it
+# This job analyzes security findings from:
+# - gl-sast-report.json (GitLab Advanced SAST)
+# - gl-dependency-scanning-report.json (Dependency Scanner)
+# It uses Kilocode AI in autonomous mode to read and summarize findings
 kilocode:analyse-vulnerability:
   stage: agent
   image: node:25-slim
-  # Note: This job will automatically download gl-sast-report.json artifact
-  # from any SAST job in the previous stage (no explicit needs required)
+
+  # Artifacts from previous stage (test) are automatically downloaded
+  # No explicit 'needs' required - GitLab downloads all artifacts by default
+
   before_script:
-    # Debug print
+    # -----------------------------------------------------------------
+    # SECTION 1: Debug - Show current directory contents
+    # -----------------------------------------------------------------
+    - echo "DEBUG - Listing all files in working directory"
     - ls -la
-    # Install system dependencies
+    - echo ""
+    - echo "DEBUG - Checking for security report artifacts"
+    - ls -la gl-*.json || echo "No gl-*.json files found"
+    - echo ""
+
+    # -----------------------------------------------------------------
+    # SECTION 2: Install system dependencies (Debian-based)
+    # -----------------------------------------------------------------
+    - echo "Installing system dependencies (git, jq, curl, bash, wget, gpg)"
     - apt-get update -qq && apt-get install -y git jq curl bash wget gpg
-    # Install Kilocode CLI
+
+    # -----------------------------------------------------------------
+    # SECTION 3: Install Kilocode CLI via npm
+    # -----------------------------------------------------------------
+    - echo "Installing Kilocode CLI globally"
     - npm install -g @kilocode/cli
-    # Install glab
-    - echo "Installing glab"
+
+    # -----------------------------------------------------------------
+    # SECTION 4: Install glab CLI via wakemeops repository
+    # -----------------------------------------------------------------
+    - echo "Installing glab CLI"
     - curl -sL "https://raw.githubusercontent.com/upciti/wakemeops/main/assets/install_repository" | bash
     - apt-get install -y glab
-    # Configure Git
+
+    # -----------------------------------------------------------------
+    # SECTION 5: Configure Git identity for Kilocode operations
+    # -----------------------------------------------------------------
     - git config --global user.email "kilocode-bot@gitlab.com"
     - git config --global user.name "Kilocode Security Bot"
-    # Configure glab with GitLab token
+
+    # -----------------------------------------------------------------
+    # SECTION 6: Authenticate glab with GitLab
+    # -----------------------------------------------------------------
+    # Uses GITLAB_TOKEN_CLAUDE CI variable for authentication
+    # Falls back to gitlab.com if GITLAB_HOST is not set
     - echo "${GITLAB_TOKEN_CLAUDE}" | glab auth login --hostname ${GITLAB_HOST:-gitlab.com} --stdin
-    - glab repo view 
-    # Configure Kilocode with secure settings
+    - echo "DEBUG - Verifying glab authentication by viewing repository"
+    - glab repo view
+
+    # -----------------------------------------------------------------
+    # SECTION 7: Configure Kilocode CLI with API token and settings
+    # -----------------------------------------------------------------
     - mkdir -p ~/.kilocode/cli
+    # NOTE: Using unquoted EOF to allow shell variable expansion
+    # This ensures ${KILOCODE_API_TOKEN} is replaced with actual token value
     - |
       cat > ~/.kilocode/cli/config.json << EOF
       {
@@ -96,24 +141,74 @@ kilocode:analyse-vulnerability:
         }
       }
       EOF
+    - echo "DEBUG - Kilocode configuration written to ~/.kilocode/cli/config.json"
+
   script:
-    # Step 1: Verify SAST report exists
+    # -----------------------------------------------------------------
+    # SECTION 8: Verify and debug security report artifacts
+    # -----------------------------------------------------------------
+    - echo "=== SECURITY REPORT VERIFICATION ==="
+    - echo ""
+
+    # Check for SAST report
     - |
-      if [ ! -f gl-sast-report.json ]; then
-        echo "❌ ERROR: SAST report not found!"
+      if [ -f gl-sast-report.json ]; then
+        echo "FOUND: gl-sast-report.json"
+        SAST_VULN_COUNT=$(jq '.vulnerabilities | length' gl-sast-report.json)
+        echo "  - Vulnerability count: ${SAST_VULN_COUNT}"
+        echo "  - File size: $(wc -c < gl-sast-report.json) bytes"
+        echo "  - First 500 characters:"
+        head -c 500 gl-sast-report.json
+        echo ""
+        echo ""
+      else
+        echo "NOT FOUND: gl-sast-report.json"
+      fi
+
+    # Check for Dependency Scanning report
+    - |
+      if [ -f gl-dependency-scanning-report.json ]; then
+        echo "FOUND: gl-dependency-scanning-report.json"
+        DEP_VULN_COUNT=$(jq '.vulnerabilities | length' gl-dependency-scanning-report.json)
+        echo "  - Vulnerability count: ${DEP_VULN_COUNT}"
+        echo "  - File size: $(wc -c < gl-dependency-scanning-report.json) bytes"
+        echo "  - First 500 characters:"
+        head -c 500 gl-dependency-scanning-report.json
+        echo ""
+        echo ""
+      else
+        echo "NOT FOUND: gl-dependency-scanning-report.json"
+      fi
+
+    # Check if we have any reports to analyze
+    - |
+      if [ ! -f gl-sast-report.json ] && [ ! -f gl-dependency-scanning-report.json ]; then
+        echo "ERROR: No security reports found to analyze"
         exit 1
       fi
 
-      echo "✅ SAST report found"
-      VULN_COUNT=$(jq '.vulnerabilities | length' ./gl-sast-report.json)
-      echo "📊 Found ${VULN_COUNT} vulnerabilities"
-
-    # Step 2: Have Kilocode summarize the SAST report
+    # -----------------------------------------------------------------
+    # SECTION 9: Invoke Kilocode to analyze security findings
+    # -----------------------------------------------------------------
+    - echo "=== INVOKING KILOCODE AI ANALYSIS ==="
+    - echo ""
     - |
-      echo "🤖 Invoking Kilocode to analyze SAST report..."
+      kilocode --auto "Analyze the security findings in this pipeline run. Check for these files:
 
-      kilocode --auto "Read the gl-sast-report.json file and provide a clear summary of the security vulnerabilities found. Group them by severity (Critical, High, Medium, Low) and explain what each vulnerability means in simple terms."
+      1. gl-sast-report.json - Static Application Security Testing results
+      2. gl-dependency-scanning-report.json - Dependency vulnerability scanning results
 
+      For each file that exists:
+      - Read the vulnerabilities array
+      - Count vulnerabilities by severity (Critical, High, Medium, Low, Info, Unknown)
+      - Provide a summary of what was found
+      - If vulnerabilities exist, explain the top 3 most critical findings in simple terms
+
+      If no vulnerabilities are found in either report, confirm that the codebase passed security scanning.
+      Write your report also into the file "KiloCode_report.html" as an HTML formated report"
+  artifacts:
+    expose_as: "KiloCode_report.html"
+    paths: ["KiloCode_report.html"]
   rules:
     - if: $CI_COMMIT_REF_PROTECTED == "true"
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
