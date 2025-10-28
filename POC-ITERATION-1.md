@@ -1,157 +1,192 @@
-# Kilocode + GitLab SAST Integration - POC Iteration 1
+# Kilocode CLI + GitLab Integration - POC Iteration 1
 
 ## 🎯 Goal
 
-Prove that we can access and analyze GitLab Advanced SAST reports using Kilocode in a CI/CD pipeline.
+Prove that Kilocode CLI can run in GitLab CI/CD and analyze SAST findings.
 
-## 🧪 Current Implementation (Iteration 1)
+**Keep it simple. Prove the basics work.**
 
-**Simple and focused**: One job that reads the SAST report and generates an HTML analysis.
+## ✅ What We're Testing
 
-### What Works
+1. Can we install Kilocode CLI in a CI job? ✅
+2. Can we configure it for autonomous mode? ✅
+3. Can it access GitLab SAST artifacts? ✅
+4. Can it analyze security data? 🧪 Testing now
 
-1. **GitLab Advanced SAST** runs and produces `gl-sast-report.json`
-2. **Kilocode SAST Analysis** job:
-   - Reads the SAST JSON artifact
-   - Parses vulnerabilities
-   - Groups by severity (Critical, High, Medium, Low)
-   - Generates a clean HTML report
-   - Publishes as downloadable artifact
+## 🏗️ Implementation (Current)
 
-### Pipeline Flow
-
-```
-┌──────────────┐
-│  SAST Job    │ ──> Produces gl-sast-report.json
-└──────────────┘
-       │
-       ▼
-┌─────────────────────────┐
-│ kilocode:sast-analysis  │ ──> Reads JSON, generates HTML
-└─────────────────────────┘
-       │
-       ▼
-  HTML Artifact (30 days)
-```
-
-## 📋 Requirements
-
-- **GitLab Advanced SAST** enabled (already configured in `.gitlab-ci.yml`)
-- No external tokens needed for iteration 1
-- Python 3.11+ (provided by job image)
-
-## 🚀 Usage
-
-### View the Report
-
-1. Push code to trigger pipeline
-2. Wait for SAST job to complete
-3. Wait for `kilocode:sast-analysis` job to complete
-4. Go to pipeline → Job artifacts → Download `kilocode-sast-analysis.html`
-5. Open HTML file in browser
-
-### When It Runs
-
-- Protected branches (main, etc.)
-- Merge requests
-
-## 📊 Output Example
-
-The HTML report shows:
-
-- **Summary cards** with counts per severity
-- **Detailed vulnerability list** grouped by severity
-- For each vulnerability:
-  - Name and description
-  - File path and line number
-  - Vulnerability ID
-  - Scanner name
-- Timestamp and pipeline ID
-
-## 🔄 Iteration Philosophy
-
-**Iteration is our north star!**
-
-### Iteration 1 (Current)
-✅ Read SAST report
-✅ Generate HTML analysis
-✅ Publish as artifact
-
-### Iteration 2 (Next)
-🔜 Add Kilocode AI analysis of vulnerabilities
-🔜 Generate AI-powered remediation suggestions
-🔜 Include in HTML report
-
-### Iteration 3 (Future)
-⏳ Auto-create MR with AI-generated fixes
-⏳ Add review checklist
-⏳ Link back to pipeline
-
-## 📝 Files
-
-```
-.gitlab-ci.yml              # Contains SAST + kilocode:sast-analysis job
-POC-ITERATION-1.md          # This file
-```
-
-That's it! Keep it simple.
-
-## 🔧 Technical Details
-
-### Job Configuration
+### Pipeline Structure
 
 ```yaml
-kilocode:sast-analysis:
-  stage: '❄️ Security'
-  needs:
-    - job: sast
-      artifacts: true  # Gets gl-sast-report.json
-  image: python:3.11-slim
-  artifacts:
-    paths:
-      - kilocode-sast-analysis.html
-    expire_in: 30 days
+stages:
+  - test    # SAST scanning
+  - agent   # Kilocode analysis
 ```
 
-### Key Design Decisions
+### Job: `kilocode:auto-fix-vulnerability`
 
-1. **No external dependencies**: Pure Python stdlib
-2. **Fail gracefully**: If no SAST report, creates empty report
-3. **HTML artifact**: Easy to view, no special tools needed
-4. **30-day retention**: Enough for review, not wasting storage
-5. **Allow failure**: Don't block pipeline if analysis fails
+**Image**: `node:25-slim` (Debian-based, has apt-get)
 
-## ❓ FAQ
+**Setup Steps**:
+1. Install system dependencies (git, jq, curl, bash)
+2. Install Kilocode CLI (`npm install -g @kilocode/cli`)
+3. Install glab CLI (for future iterations)
+4. Configure Kilocode with config.json
+5. Authenticate glab
 
-**Q: Why not auto-fix vulnerabilities?**
-A: Iteration 1 focuses on proving we can access the data. Fixes come later.
+**Execution Steps**:
+1. Verify `gl-sast-report.json` exists
+2. Count vulnerabilities with jq
+3. Invoke Kilocode in autonomous mode
+4. Ask it to summarize findings by severity
 
-**Q: Where's Kilocode AI?**
-A: Not yet! Iteration 1 is pure data parsing. AI comes in iteration 2.
+**Command**:
+```bash
+kilocode --auto "Read the gl-sast-report.json file and provide a clear summary of the security vulnerabilities found. Group them by severity (Critical, High, Medium, Low) and explain what each vulnerability means in simple terms."
+```
 
-**Q: Can I run this locally?**
-A: Yes, if you have a `gl-sast-report.json` file, just run the Python script in the job.
+## 📊 Expected Output
+
+Kilocode should:
+- Read the JSON file
+- Parse vulnerabilities
+- Group by severity
+- Explain each finding
+- Output to job log
+
+## 🚫 What We're NOT Doing (Yet)
+
+- ❌ Fixing vulnerabilities
+- ❌ Creating branches
+- ❌ Creating merge requests
+- ❌ Git commits
+- ❌ Git push
+- ❌ Complex logic
+
+## 🔧 Configuration
+
+### Kilocode Config
+
+```json
+{
+  "version": "1.0.0",
+  "mode": "code",
+  "provider": "kilocode",
+  "autoApproval": {
+    "enabled": true,
+    "read": { "enabled": true, "outside": false },
+    "write": { "enabled": true, "outside": false },
+    "execute": {
+      "enabled": true,
+      "allowed": ["git status", "git diff", "cat", "grep", "find", "ls"],
+      "denied": ["rm -rf", "sudo", "git push"]
+    },
+    "browser": { "enabled": false },
+    "mcp": { "enabled": false },
+    "question": { "enabled": false }
+  }
+}
+```
+
+### Required Variables
+
+| Variable | Purpose | Where to Set |
+|----------|---------|--------------|
+| `KILOCODE_API_TOKEN` | Kilocode authentication | CI/CD Settings → Variables (masked, protected) |
+| `GITLAB_PAT` | GitLab API access for glab | CI/CD Settings → Variables (masked, protected) |
+
+## 🐛 Known Issues & Fixes
+
+### Issue 1: Wrong Package Manager ✅ FIXED
+**Problem**: Used `apk` (Alpine) on Debian image
+**Fix**: Changed to `apt-get` for node:25-slim
+
+### Issue 2: Missing Dependencies ✅ FIXED
+**Problem**: glab installation script needed wget, gpg
+**Fix**: Install before running script
 
 ## 📈 Success Metrics
 
-- ✅ Pipeline runs successfully
-- ✅ SAST report is read
-- ✅ HTML report is generated
-- ✅ Vulnerabilities are correctly grouped
-- ✅ Report is downloadable from artifacts
+Iteration 1 succeeds when:
 
-## 🎉 Next Steps
+- [x] Pipeline doesn't fail on dependency installation
+- [x] Kilocode CLI installs successfully
+- [x] glab CLI installs successfully
+- [ ] Kilocode reads SAST report
+- [ ] Kilocode provides analysis
+- [ ] Job log shows clear output
 
-Once iteration 1 is validated:
+## 🔄 Next Iterations
 
-1. Add Kilocode AI to actually analyze vulnerabilities
-2. Generate AI-powered remediation suggestions
-3. Enhance HTML report with AI insights
+### Iteration 2
+- Have Kilocode propose specific fixes
+- Save proposed fixes as artifacts
+- Add basic validation
 
-Then iterate to auto-remediation!
+### Iteration 3
+- Create branches with fixes
+- Create merge requests
+- Add review checklists
+
+## 📝 Job Size
+
+**Current**: 85 lines (was 260+)
+
+**Breakdown**:
+- Dependencies: ~15 lines
+- Configuration: ~30 lines
+- Execution: ~20 lines
+- Rules: ~5 lines
+
+## 🔗 Artifacts
+
+**Input**: `gl-sast-report.json` (from SAST jobs)
+**Output**: Job log (stdout)
+
+Future iterations will add:
+- Proposed fixes as artifacts
+- HTML reports
+- Remediation suggestions
+
+## ⚡ Performance
+
+- Dependency install: ~60s
+- Kilocode execution: ~30-120s (depends on analysis depth)
+- Total: ~2-3 minutes
+
+## 🎓 Lessons Learned
+
+1. **Start simple**: Don't try to do everything at once
+2. **Match image to tools**: Alpine vs Debian matters for package managers
+3. **One thing at a time**: Prove reading works before fixing
+4. **Artifacts are gold**: SAST reports are automatically available
+
+## 📊 Current Pipeline State
+
+```
+test stage:
+  ✅ semgrep-sast
+  ✅ gitlab-advanced-sast
+
+agent stage:
+  🧪 kilocode:auto-fix-vulnerability
+```
+
+## 🔍 How to Debug
+
+1. **Check job log** for installation errors
+2. **Verify SAST artifacts** downloaded correctly
+3. **Look for Kilocode output** in log
+4. **Check authentication** (KILOCODE_API_TOKEN set?)
+
+## 📅 Timeline
+
+- **2025-10-28**: Initial implementation
+- **2025-10-28**: Fixed package manager issues
+- **2025-10-28**: Simplified to just analysis
 
 ---
 
+**Status**: 🧪 Testing
 **Last Updated**: 2025-10-28
-**Status**: Iteration 1 - Simple SAST Report Analysis
-**Philosophy**: Iterate, iterate, iterate! 🚀
+**Next**: Check pipeline results and troubleshoot
