@@ -40,38 +40,33 @@ include:
 # KILOCODE AI AUTO-REMEDIATION
 # ==========================================================================
 # This job consumes the gl-sast-report.json artifact from GitLab Advanced SAST
-# and uses Kilocode AI to automatically fix critical/high severity vulnerabilities
-kilocode:auto-fix-vulnerability:
+# and uses Kilocode AI to read and summrize it
+kilocode:analyse-vulnerability:
   stage: agent
   image: node:25-slim
-
   # Note: This job will automatically download gl-sast-report.json artifact
   # from any SAST job in the previous stage (no explicit needs required)
-
   before_script:
+    # Debug print
+    - ls -la
     # Install system dependencies
-    - apt-get update -qq && apt-get install -y git jq curl bash
-
+    - apt-get update -qq && apt-get install -y git jq curl bash wget gpg
     # Install Kilocode CLI
     - npm install -g @kilocode/cli
-
     # Install glab
     - echo "Installing glab"
-    - apt-get install -y wget gpg
     - curl -sL "https://raw.githubusercontent.com/upciti/wakemeops/main/assets/install_repository" | bash
-    - apt-get update -qq && apt-get install -y glab
-
+    - apt-get install -y glab
     # Configure Git
     - git config --global user.email "kilocode-bot@gitlab.com"
     - git config --global user.name "Kilocode Security Bot"
-
     # Configure glab with GitLab token
     - echo "${GITLAB_TOKEN_CLAUDE}" | glab auth login --hostname ${GITLAB_HOST:-gitlab.com} --stdin
-
+    - glab repo view 
     # Configure Kilocode with secure settings
     - mkdir -p ~/.kilocode/cli
     - |
-      cat > ~/.kilocode/cli/config.json << 'EOF'
+      cat > ~/.kilocode/cli/config.json << EOF
       {
         "version": "1.0.0",
         "mode": "code",
@@ -80,7 +75,7 @@ kilocode:auto-fix-vulnerability:
           "id": "default",
           "provider": "kilocode",
           "kilocodeToken": "${KILOCODE_API_TOKEN}",
-          "kilocodeModel": "anthropic/claude-sonnet-4.5"
+          "kilocodeModel": "x-ai/grok-code-fast-1"
         }],
         "autoApproval": {
           "enabled": true,
@@ -101,7 +96,6 @@ kilocode:auto-fix-vulnerability:
         }
       }
       EOF
-
   script:
     # Step 1: Verify SAST report exists
     - |
@@ -111,7 +105,7 @@ kilocode:auto-fix-vulnerability:
       fi
 
       echo "✅ SAST report found"
-      VULN_COUNT=$(jq '.vulnerabilities | length' gl-sast-report.json)
+      VULN_COUNT=$(jq '.vulnerabilities | length' ./gl-sast-report.json)
       echo "📊 Found ${VULN_COUNT} vulnerabilities"
 
     # Step 2: Have Kilocode summarize the SAST report
