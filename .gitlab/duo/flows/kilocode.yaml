@@ -12,34 +12,34 @@ commands:
   - |
     cat > ~/.kilocode/cli/config.json << EOF
     {
-        "version": "1.0.0",
-        "mode": "code",
-        "provider": "default",
-        "providers": [{
-          "id": "default",
-          "provider": "kilocode",
-          "kilocodeToken": "${KILOCODE_API_TOKEN}",
-          "kilocodeModel": "x-ai/grok-code-fast-1"
-        }],
-        "autoApproval": {
+      "version": "1.0.0",
+      "mode": "code",
+      "provider": "default",
+      "providers": [{
+        "id": "default",
+        "provider": "kilocode",
+        "kilocodeToken": "${KILOCODE_API_TOKEN}",
+        "kilocodeModel": "x-ai/grok-code-fast-1"
+      }],
+      "autoApproval": {
+        "enabled": true,
+        "read": { "enabled": true, "outside": true },
+        "write": { "enabled": true, "outside": false, "protected": false },
+        "execute": {
           "enabled": true,
-          "read": { "enabled": true, "outside": true },
-          "write": { "enabled": true, "outside": false, "protected": false },
-          "execute": {
-            "enabled": true,
-            "allowed": ["git status", "git diff", "git add", "cat", "grep", "find", "ls", "pwd", "python3", "pip3", "npm", "pytest", "glab issue list", "glab issue view", "glab mr list", "glab mr view", "glab mr diff", "glab mr note", "glab repo view", "glab api", "glab ci view", "glab ci trace", "glab pipeline list"],
-            "denied": ["rm -rf", "sudo", "git push", "curl | bash", "glab issue create", "glab issue close", "glab mr create", "glab mr merge", "glab mr close"]
-          },
-          "browser": { "enabled": false },
-          "mcp": { "enabled": false },
-          "mode": { "enabled": true },
-          "subtasks": { "enabled": true },
-          "question": { "enabled": false, "timeout": 60 },
-          "retry": { "enabled": true, "delay": 10 },
-          "todo": { "enabled": true }
-        }
+          "allowed": ["git status", "git diff", "git add", "cat", "grep", "find", "ls", "pwd", "python3", "pip3", "npm", "pytest", "glab issue list", "glab issue view", "glab mr list", "glab mr view", "glab mr diff", "glab mr note", "glab repo view", "glab api", "glab ci view", "glab ci trace", "glab pipeline list"],
+          "denied": ["rm -rf", "sudo", "git push", "curl | bash", "glab issue create", "glab issue close", "glab mr create", "glab mr merge", "glab mr close"]
+        },
+        "browser": { "enabled": false },
+        "mcp": { "enabled": false },
+        "mode": { "enabled": true },
+        "subtasks": { "enabled": true },
+        "question": { "enabled": false, "timeout": 60 },
+        "retry": { "enabled": true, "delay": 10 },
+        "todo": { "enabled": true }
       }
-      EOF
+    }
+    EOF
   - echo "Configuring git"
   - git config --global user.email "kilocode-bot@gitlab.com"
   - git config --global user.name "Kilocode Bot"
