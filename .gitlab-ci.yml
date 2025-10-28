@@ -205,10 +205,10 @@ kilocode:analyse-vulnerability:
       - If vulnerabilities exist, explain the top 3 most critical findings in simple terms
 
       If no vulnerabilities are found in either report, confirm that the codebase passed security scanning.
-      Write your report also into the file "KiloCode_report.html" as an HTML formated report"
+      Write your report also into the file "KiloCode_report.html" as an HTML formated report."
   artifacts:
-    expose_as: "KiloCode_report.html"
-    paths: ["KiloCode_report.html"]
+      expose_as: KiloCode_report
+      paths: ["KiloCode_report.html"]
   rules:
     - if: $CI_COMMIT_REF_PROTECTED == "true"
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
