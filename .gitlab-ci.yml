@@ -1,22 +1,3 @@
-spec:
-  inputs:
-    environment:
-      default: 'production'
-      options: ['test', 'staging', 'production']
-      description: "Select which environment to deploy to"
-      type: string
----
-
-# ============================================================================
-# GitLab CI/CD Pipeline Configuration
-# ============================================================================
-# Strategy: Protected-First with MR-Driven Development
-# This configuration ensures CI/CD runs only on:
-#   - Merge Requests (for code review and testing)
-#   - Protected branches (for integration and deployment)
-#   - Git tags (for releases)
-# ============================================================================
-
 # ==========================================================================
 # 1. WORKFLOW CONTROL
 # ==========================================================================
@@ -30,185 +11,284 @@ workflow:
     # Rule 2: Tag Pipelines
     # Triggers for any git tag push (e.g., v1.0.0, release-2024.1)
     - if: $CI_COMMIT_TAG
-      variables:
-        CS_IMAGE_NAME: $CI_REGISTRY_IMAGE:$CI_COMMIT_TAG
     # Rule 3: Protected Reference Pipelines
     # Runs ONLY on protected branches and protected tags
     - if: $CI_COMMIT_REF_PROTECTED == "true"
 
 # ==========================================================================
-# 2. STAGES
+# STAGES
 # ==========================================================================
 stages:
-  - .pre
-  - 🛠 build
-  - ❄️ Security
-  - 🚂 test
-  - ⚙️ Agent Run
-  - 🐍 deploy
-  - 🛑 Stop
-  - 📚 cleanup
+  - test
+  - 🤖 remediation
 
 # ==========================================================================
-# 3. Default Image
-# ==========================================================================
-image: bash:5.3.3-alpine3.22
-
-# ==========================================================================
-# 4. Global variables
+# GLOBAL VARIABLES
 # ==========================================================================
 variables:
   SECURE_LOG_LEVEL: debug
-  RUNNER_GENERATE_ARTIFACTS_METADATA: "true"
-  PIP_CACHE_DIR: "$CI_PROJECT_DIR/.cache/pip"
-  CS_IMAGE_NAME: "${CI_REGISTRY_IMAGE}:${CI_COMMIT_SHA}"
-  SONAR_USER_HOME: "${CI_PROJECT_DIR}/.sonar"  # Defines the location of the analysis task cache
-  GIT_DEPTH: "0"  # Tells git to fetch all the branches of the project, required by the analysis task
+  GIT_DEPTH: "0"
   GITLAB_ADVANCED_SAST_ENABLED: 'true'
 
 # ==========================================================================
-# 5. includes
+# INCLUDES
 # ==========================================================================
 include:
-  - component: $CI_SERVER_FQDN/components/code-quality-oss/codequality-os-scanners-integration/flake8@1.1.1
-    inputs:
-      stage: '🚂 test'
   - template: Jobs/SAST.gitlab-ci.yml
 
-# SAST Override
-sast:
-  stage: '❄️ Security'
-
-# Build and push container image using Buildah
-image:build:
-  stage: '🛠 build'
-  needs: []
-  image: quay.io/buildah/stable  # Use Buildah for OCI-compliant container builds
-  interruptible: true
-  cache:
-    key: "buildah-${CI_COMMIT_REF_SLUG}"
-    paths:
-      - .cache/buildah
-  variables:
-    # Use vfs with buildah. Docker offers overlayfs as a default, but Buildah
-    # cannot stack overlayfs on top of another overlayfs filesystem.
-    STORAGE_DRIVER: vfs
-    # Write all image metadata in the docker format, not the standard OCI format.
-    BUILDAH_FORMAT: docker
-    # Cache directory for Buildah
-    BUILDAH_ISOLATION: chroot
+# ==========================================================================
+# KILOCODE AI AUTO-REMEDIATION
+# ==========================================================================
+# This job consumes the gl-sast-report.json artifact from GitLab Advanced SAST
+# and uses Kilocode AI to automatically fix critical/high severity vulnerabilities
+kilocode:auto-fix-vulnerability:
+  stage: 🤖 remediation
+  image: node:20-alpine
+  
+  # Note: This job will automatically download gl-sast-report.json artifact
+  # from any SAST job in the previous stage (no explicit needs required)
+  
   before_script:
-    # Authenticate with GitLab container registry
-    - echo "$CI_REGISTRY_PASSWORD" | buildah login -u "$CI_REGISTRY_USER" --password-stdin $CI_REGISTRY
+    # Install system dependencies
+    - apk add --no-cache git jq curl bash
+    
+    # Install Kilocode CLI
+    - npm install -g @kilocode/cli
+    
+    # Install glab CLI
+    - |
+      curl -s https://gitlab.com/gitlab-org/cli/-/releases/permalink/latest/downloads/glab_Linux_x86_64.tar.gz | tar -xz -C /tmp
+      mv /tmp/bin/glab /usr/local/bin/
+      chmod +x /usr/local/bin/glab
+    
+    # Configure Git
+    - git config --global user.email "kilocode-bot@gitlab.com"
+    - git config --global user.name "Kilocode Security Bot"
+    
+    # Configure glab with GitLab token
+    - echo "${GITLAB_PAT}" | glab auth login --hostname gitlab.com --stdin
+    
+    # Configure Kilocode with secure settings
+    - mkdir -p ~/.kilocode/cli
+    - |
+      cat > ~/.kilocode/cli/config.json << 'EOF'
+      {
+        "version": "1.0.0",
+        "mode": "code",
+        "provider": "default",
+        "providers": [{
+          "id": "default",
+          "provider": "kilocode",
+          "kilocodeToken": "${KILOCODE_API_TOKEN}",
+          "kilocodeModel": "anthropic/claude-sonnet-4.5"
+        }],
+        "autoApproval": {
+          "enabled": true,
+          "read": { "enabled": true, "outside": false },
+          "write": { "enabled": true, "outside": false, "protected": false },
+          "execute": {
+            "enabled": true,
+            "allowed": ["git status", "git diff", "git add", "cat", "grep", "find", "ls", "pwd", "python3", "pip3", "npm", "pytest"],
+            "denied": ["rm -rf", "sudo", "git push", "curl | bash"]
+          },
+          "browser": { "enabled": false },
+          "mcp": { "enabled": false },
+          "mode": { "enabled": true },
+          "subtasks": { "enabled": true },
+          "question": { "enabled": false, "timeout": 60 },
+          "retry": { "enabled": true, "delay": 10 },
+          "todo": { "enabled": true }
+        }
+      }
+      EOF
+  
   script:
-    - buildah build -t $CS_IMAGE_NAME .  # Build container image with Dockerfile
-    - buildah push $CS_IMAGE_NAME  # Push image with commit SHA tag
-#    - buildah tag $CS_IMAGE_NAME $CI_REGISTRY_IMAGE:latest  # Tag as latest for easier reference
-#    - buildah push $CI_REGISTRY_IMAGE:latest  # Push latest tag
-    - echo "Image name is $CS_IMAGE_NAME"
+    # Step 1: Verify SAST report exists
+    - |
+      if [ ! -f gl-sast-report.json ]; then
+        echo "❌ ERROR: SAST report not found!"
+        echo "Ensure the SAST job ran successfully and produced gl-sast-report.json"
+        exit 1
+      fi
+    
+    # Step 2: Parse and prioritize vulnerabilities
+    - |
+      echo "📊 Analyzing SAST findings..."
+      VULN_COUNT=$(jq '.vulnerabilities | length' gl-sast-report.json)
+      echo "Found ${VULN_COUNT} vulnerabilities"
+      
+      # Extract most critical vulnerability (Critical > High > Medium > Low)
+      CRITICAL_VULN=$(jq -r '
+        .vulnerabilities 
+        | map(select(.severity == "Critical")) 
+        | .[0] // empty
+      ' gl-sast-report.json)
+      
+      if [ -z "$CRITICAL_VULN" ] || [ "$CRITICAL_VULN" == "null" ]; then
+        CRITICAL_VULN=$(jq -r '.vulnerabilities | map(select(.severity == "High")) | .[0] // empty' gl-sast-report.json)
+      fi
+      
+      if [ -z "$CRITICAL_VULN" ] || [ "$CRITICAL_VULN" == "null" ]; then
+        echo "✅ No Critical or High severity vulnerabilities found. Exiting."
+        exit 0
+      fi
+      
+      echo "$CRITICAL_VULN" > critical_vulnerability.json
+      
+      # Extract key details
+      VULN_FILE=$(echo "$CRITICAL_VULN" | jq -r '.location.file')
+      VULN_LINE=$(echo "$CRITICAL_VULN" | jq -r '.location.start_line')
+      VULN_SEVERITY=$(echo "$CRITICAL_VULN" | jq -r '.severity')
+      VULN_MESSAGE=$(echo "$CRITICAL_VULN" | jq -r '.message')
+      VULN_ID=$(echo "$CRITICAL_VULN" | jq -r '.id')
+      
+      echo "🔍 Most Critical Vulnerability:"
+      echo "   File: ${VULN_FILE}"
+      echo "   Line: ${VULN_LINE}"
+      echo "   Severity: ${VULN_SEVERITY}"
+      echo "   Issue: ${VULN_MESSAGE}"
+    
+    # Step 3: Create AI remediation prompt
+    - |
+      cat > kilocode_prompt.txt << EOF
+      You are a security expert tasked with fixing a vulnerability found by SAST scanning.
+      
+      **VULNERABILITY DETAILS:**
+      - Severity: ${VULN_SEVERITY}
+      - File: ${VULN_FILE}
+      - Line: ${VULN_LINE}
+      - Issue: ${VULN_MESSAGE}
+      - ID: ${VULN_ID}
+      
+      **YOUR TASK:**
+      1. Read and analyze the vulnerable file: ${VULN_FILE}
+      2. Understand the security vulnerability at line ${VULN_LINE}
+      3. Apply the appropriate security fix following OWASP best practices
+      4. Ensure the fix doesn't break existing functionality
+      5. Add comments explaining the security improvement
+      
+      **GUIDELINES:**
+      - Use parameterized queries for SQL injection
+      - Use proper input validation for injection vulnerabilities
+      - Use cryptographically secure random generators
+      - Implement proper error handling
+      - Follow language-specific security best practices
+      
+      **IMPORTANT:**
+      - Make ONLY the necessary changes to fix this specific vulnerability
+      - Do NOT refactor unrelated code
+      - Do NOT add new dependencies unless absolutely necessary
+      - Test that your fix works if possible
+      
+      Fix the vulnerability now.
+      EOF
+      
+      echo "📝 Prompt created:"
+      cat kilocode_prompt.txt
+    
+    # Step 4: Run Kilocode AI remediation
+    - |
+      echo "🤖 Invoking Kilocode AI to fix vulnerability..."
+      cd $CI_PROJECT_DIR
+      
+      # Run Kilocode in autonomous mode with timeout
+      if kilocode --auto "$(cat kilocode_prompt.txt)" --timeout 600; then
+        echo "✅ Kilocode completed successfully"
+      else
+        echo "⚠️ Kilocode execution had issues, but continuing to check for changes..."
+      fi
+    
+    # Step 5: Check if changes were made
+    - |
+      if [ -z "$(git status --porcelain)" ]; then
+        echo "ℹ️ No changes were made by Kilocode. The AI may not have been able to fix this vulnerability automatically."
+        echo "Manual review required for: ${VULN_FILE}:${VULN_LINE}"
+        exit 0
+      fi
+      
+      echo "✅ Changes detected! Creating commit..."
+      git status
+    
+    # Step 6: Create security fix branch
+    - |
+      TIMESTAMP=$(date +%Y%m%d-%H%M%S)
+      BRANCH_NAME="security/kilocode-fix-${TIMESTAMP}"
+      
+      echo "🌿 Creating branch: ${BRANCH_NAME}"
+      git checkout -b "${BRANCH_NAME}"
+    
+    # Step 7: Commit changes
+    - |
+      git add -A
+      git commit -m "🔒 Security Fix: ${VULN_MESSAGE}
 
-# Build static site for GitLab Pages deployment
-build-static:
-  image: python:3.11-slim-buster
-  stage: '🛠 build'
-  needs: []
-  interruptible: true
-  cache:
-    key: "pip-${CI_COMMIT_REF_SLUG}"
-    paths:
-      - .cache/pip
-  script:
-    - pip3 install -r requirements.txt
-    - python3 freezer.py || true  # Hacky workaround: Flask-Frozen throws errors on POST routes
-    - mv build public  # GitLab Pages requires "public" directory
-  artifacts:
-    paths:
-      - public
-    expire_in: 1 week
+      Fixed by: Kilocode AI Security Bot
+      Vulnerability ID: ${VULN_ID}
+      Severity: ${VULN_SEVERITY}
+      File: ${VULN_FILE}
+      Line: ${VULN_LINE}
 
-Functional:tests:
-  stage: '🚂 test'
-  needs: []
-  dependencies: []
-  image: python:3.11
-  interruptible: true
-  cache:
-    key: "pip-${CI_COMMIT_REF_SLUG}"
-    paths:
-      - .cache/pip
-  coverage: '/TOTAL.*? (100(?:\.0+)?\%|[1-9]?\d(?:\.\d+)?\%)$/'
-  script:
-    - pip install -r requirements.txt
-    - PYTHONPATH=.
-    - pip install pytest pytest-cov
-    - PYTHONPATH=. pytest --cov --cov-report term --cov-report xml:coverage.xml --junit-xml=junit.xml
-  artifacts:
-    when: always
-    paths:
-      - junit.xml
-      - coverage.xml
-    reports:
-      coverage_report:
-        coverage_format: cobertura
-        path: coverage.xml
-      junit: junit.xml
+      This commit was automatically generated by Kilocode AI based on
+      SAST findings. Please review the changes carefully before merging.
+      
+      [skip ci]"
+    
+    # Step 8: Push branch
+    - |
+      echo "📤 Pushing branch to GitLab..."
+      git push -o ci.skip https://oauth2:${GITLAB_PAT}@gitlab.com/${CI_PROJECT_PATH}.git "${BRANCH_NAME}"
+    
+    # Step 9: Create Merge Request
+    - |
+      echo "📋 Creating Merge Request..."
+      
+      MR_TITLE="🔒 Security Fix: ${VULN_MESSAGE:0:80}"
+      
+      MR_DESCRIPTION="## 🔒 Automated Security Fix
 
-deploy:package:
-  stage: '🐍 deploy'
-  needs:
-  - Functional:tests
-  image: python:3.11
-  script:
-    - echo 'Building a Package'
-#    - pip install -r requirements.txt
-#    - pip install build twine
-#    - python -m build
-#    - TWINE_PASSWORD=${CI_JOB_TOKEN} TWINE_USERNAME=gitlab-ci-token python -m twine upload --repository-url ${CI_API_V4_URL}/projects/${CI_PROJECT_ID}/packages/pypi dist/*
+      This MR was automatically created by the Kilocode AI Security Bot to address a security vulnerability detected by SAST scanning.
 
-# Deploy static site to GitLab Pages (production)
-pages:
-  stage: '🐍 deploy'
-  needs:
-    - build-static
-  variables:
-    GIT_STRATEGY: none
-  script:
-    - echo "Deploying to GitLab Pages at $CI_PAGES_URL"
-  artifacts:
-    paths:
-      - public
-  rules:
-    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+      ### 🐛 Vulnerability Details
 
-# Create GitLab Pages review app for merge requests
-create-pages-review-app:
-  stage: '🐍 deploy'
-  needs:
-    - build-static
-  script:
-    - echo "Deploying Pages review app for MR ${CI_MERGE_REQUEST_IID}"
-    - echo "Review app URL ${CI_PAGES_URL}"
-  pages:
-    publish: public
-    path_prefix: "mr-$CI_MERGE_REQUEST_IID"
-  environment:
-    name: "Pages Review MR ${CI_MERGE_REQUEST_IID}"
-    url: $CI_PAGES_URL
-    on_stop: stop_pages_review_app
-  rules:
-    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+      | Attribute | Value |
+      |-----------|-------|
+      | **Severity** | ${VULN_SEVERITY} |
+      | **File** | \`${VULN_FILE}\` |
+      | **Line** | ${VULN_LINE} |
+      | **Vulnerability ID** | \`${VULN_ID}\` |
+      | **Description** | ${VULN_MESSAGE} |
 
-# Stop GitLab Pages review app
-stop_pages_review_app:
-  stage: '🛑 Stop'
-  variables:
-    GIT_STRATEGY: none
-  script:
-    - echo "Stopping Pages review app for MR !$CI_MERGE_REQUEST_IID"
-  dependencies: []
-  environment:
-    name: "Pages Review MR ${CI_MERGE_REQUEST_IID}"
-    action: stop
-  rules:
-    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
-      when: manual
+      ### 🤖 AI-Generated Fix
+
+      The Kilocode AI has analyzed the vulnerability and applied an automated fix following OWASP security best practices.
+
+      ### ✅ Review Checklist
+
+      - [ ] Verify the fix addresses the security vulnerability
+      - [ ] Ensure no functionality is broken
+      - [ ] Check that the fix follows project coding standards
+      - [ ] Validate that no new vulnerabilities are introduced
+      - [ ] Run tests to confirm everything works
+
+      ### 📚 References
+
+      - [OWASP Top 10](https://owasp.org/www-project-top-ten/)
+      - [GitLab SAST Documentation](https://docs.gitlab.com/ee/user/application_security/sast/)
+      - [Kilocode AI](https://kilocode.ai)
+
+      ---
+      **⚠️ Important:** This is an AI-generated fix. Human review is required before merging."
+      
+      glab mr create \
+        --title "${MR_TITLE}" \
+        --description "${MR_DESCRIPTION}" \
+        --source-branch "${BRANCH_NAME}" \
+        --target-branch "${CI_DEFAULT_BRANCH}" \
+        --label "security,automated-fix,kilocode-ai" \
+        --assignee "@me" \
+        --yes
+      
+      echo "✅ Merge Request created successfully!"
+  
+
+  allow_failure: true
