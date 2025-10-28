@@ -55,6 +55,7 @@ semgrep-sast:
 kilocode:analyse-vulnerability:
   stage: agent
   image: node:25-slim
+  timeout: 15 minutes
 
   # Artifacts from previous stage (test) are automatically downloaded
   # No explicit 'needs' required - GitLab downloads all artifacts by default
@@ -190,22 +191,15 @@ kilocode:analyse-vulnerability:
     # -----------------------------------------------------------------
     # SECTION 9: Invoke Kilocode to analyze security findings
     # -----------------------------------------------------------------
+    # OPTIMIZATION: Simplified prompt and added timeout
+    # - Prompt reduced from complex analysis to simple summary task
+    # - timeout 600 (10 minutes) prevents long-running AI processing
+    # - Job-level timeout: 15 minutes (allows 5 min for setup)
+    # - Previous issue: Complex prompt caused 1-hour timeout
     - echo "=== INVOKING KILOCODE AI ANALYSIS ==="
     - echo ""
     - |
-      kilocode --auto "Analyze the security findings in this pipeline run. Check for these files:
-
-      1. gl-sast-report.json - Static Application Security Testing results
-      2. gl-dependency-scanning-report.json - Dependency vulnerability scanning results
-
-      For each file that exists:
-      - Read the vulnerabilities array
-      - Count vulnerabilities by severity (Critical, High, Medium, Low, Info, Unknown)
-      - Provide a summary of what was found
-      - If vulnerabilities exist, explain the top 3 most critical findings in simple terms
-
-      If no vulnerabilities are found in either report, confirm that the codebase passed security scanning.
-      Write your report also into the file "KiloCode_report.html" as an HTML formated report."
+      timeout 600 kilocode --auto "Read gl-sast-report.json, count the vulnerabilities by severity, and write a simple HTML summary to KiloCode_report.html."
   artifacts:
       expose_as: KiloCode_report
       paths: ["KiloCode_report.html"]
