@@ -1,31 +1,25 @@
-# ============================================================================
-# GitLab CI/CD Pipeline - Kilocode AI Security Automation
-# ============================================================================
-# This pipeline implements AI-powered security vulnerability remediation:
-#   1. Advanced SAST scanning detects vulnerabilities
-#   2. Kilocode AI automatically fixes critical/high severity issues
-#   3. Creates merge requests for human review
-# ============================================================================
-
 # ==========================================================================
-# WORKFLOW CONTROL
+# 1. WORKFLOW CONTROL
 # ==========================================================================
+# These rules are evaluated in order. First match wins.
+# If no rules match, no pipeline is created.
 workflow:
   rules:
-    # Run on merge requests
+    # Rule 1: Merge Request Pipelines
+    # Creates a detached pipeline for any MR activity (create/update/push) and no double pipelines in a merge request
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
-    # Run on protected branches
-    - if: $CI_COMMIT_REF_PROTECTED == "true"
-    # Run on tags
+    # Rule 2: Tag Pipelines
+    # Triggers for any git tag push (e.g., v1.0.0, release-2024.1)
     - if: $CI_COMMIT_TAG
-    # Run on push to any branch (fallback)
-    - if: $CI_PIPELINE_SOURCE == "push"
+    # Rule 3: Protected Reference Pipelines
+    # Runs ONLY on protected branches and protected tags
+    - if: $CI_COMMIT_REF_PROTECTED == "true"
 
 # ==========================================================================
 # STAGES
 # ==========================================================================
 stages:
-  - 🔒 security
+  - test
   - 🤖 remediation
 
 # ==========================================================================
@@ -41,16 +35,6 @@ variables:
 # ==========================================================================
 include:
   - template: Jobs/SAST.gitlab-ci.yml
-
-# ==========================================================================
-# ADVANCED SAST SCANNING
-# ==========================================================================
-# GitLab Advanced SAST runs automatically via the included template
-# It produces gl-sast-report.json artifact that Kilocode will consume
-sast:
-  stage: 🔒 security
-  variables:
-    SAST_EXCLUDED_PATHS: "test/,tests/,tmp/,temp/"
 
 # ==========================================================================
 # KILOCODE AI AUTO-REMEDIATION
@@ -306,12 +290,5 @@ kilocode:auto-fix-vulnerability:
       
       echo "✅ Merge Request created successfully!"
   
-  rules:
-    # Run automatically on protected branches
-    - if: $CI_COMMIT_REF_PROTECTED == "true"
-      when: always
-    # Run manually on merge requests
-    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
-      when: manual
-  
+
   allow_failure: true
