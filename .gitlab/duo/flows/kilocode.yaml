@@ -1,17 +1,17 @@
-image: node:22-slim
+image: node:25-slim
 commands:
   - echo "Installing glab"
-  - export GITLAB_TOKEN=$GITLAB_TOKEN_CLAUDE
+  - export GITLAB_TOKEN=$GITLAB_TOKEN_KILOCODE
   - apt-get update --quiet && apt-get install --yes curl wget gpg git unzip && rm --recursive --force /var/lib/apt/lists/*
   - curl --silent --show-error --location "https://raw.githubusercontent.com/upciti/wakemeops/main/assets/install_repository" | bash
   - apt-get install --yes glab
-  - glab auth login --stdin < echo $GITLAB_TOKEN_CLAUDE
+  - glab auth login --stdin < echo $GITLAB_TOKEN
   - echo "Installing kilocode cli client"
   - npm install -g @kilocode/cli
   # Configure Kilocode with secure settings
   - mkdir -p ~/.kilocode/cli
   - |
-    cat > ~/.kilocode/cli/config.json << 'EOF'
+    cat > ~/.kilocode/cli/config.json << EOF
     {
         "version": "1.0.0",
         "mode": "code",
@@ -28,8 +28,8 @@ commands:
           "write": { "enabled": true, "outside": false, "protected": false },
           "execute": {
             "enabled": true,
-            "allowed": ["git status", "git diff", "git add", "cat", "grep", "find", "ls", "pwd", "python3", "pip3", "npm", "pytest"],
-            "denied": ["rm -rf", "sudo", "git push", "curl | bash"]
+            "allowed": ["git status", "git diff", "git add", "cat", "grep", "find", "ls", "pwd", "python3", "pip3", "npm", "pytest", "glab issue list", "glab issue view", "glab mr list", "glab mr view", "glab mr diff", "glab mr note", "glab repo view", "glab api", "glab ci view", "glab ci trace", "glab pipeline list"],
+            "denied": ["rm -rf", "sudo", "git push", "curl | bash", "glab issue create", "glab issue close", "glab mr create", "glab mr merge", "glab mr close"]
           },
           "browser": { "enabled": false },
           "mcp": { "enabled": false },
@@ -45,35 +45,38 @@ commands:
   - git config --global user.email "kilocode-bot@gitlab.com"
   - git config --global user.name "Kilocode Bot"
 
-  - echo "${GITLAB_PAT}" | glab auth login --hostname gitlab.com --stdin
+  - echo "Verifying glab authentication"
+  - glab repo view
 
   - echo "Running KiloCode"
   - |
-    GOOGLE_GENAI_USE_VERTEXAI=true GOOGLE_APPLICATION_CREDENTIALS=/root/credentials.json gemini --yolo --debug --prompt "
-    You are an AI assistant helping with GitLab operations.
+    kilocode --auto "You are Kilocode AI assisting with GitLab operations.
 
-    Context: $AI_FLOW_CONTEXT
-    Task: $AI_FLOW_INPUT
-    Event: $AI_FLOW_EVENT
+    GitLab Agent Flow Context:
+    - Event Type: $AI_FLOW_EVENT
+    - User Request: $AI_FLOW_INPUT
+    - Context Data: $AI_FLOW_CONTEXT
 
-    Please execute the requested task using the available GitLab tools.
-    Be thorough in your analysis and provide clear explanations.
+    Instructions:
+    You have access to the glab CLI (already authenticated) for GitLab operations.
+    Available glab commands: issue list, issue view, mr list, mr view, mr diff, repo view, api, ci view, ci trace, pipeline list.
 
-    <important>
-    Use the glab CLI to access data from GitLab. The glab CLI has already been authenticated. You can run the corresponding commands.
+    Your task is to:
+    1. Analyze the user request from AI_FLOW_INPUT
+    2. Use glab CLI to gather necessary information from GitLab
+    3. Provide thorough analysis and clear explanations
+    4. When reviewing code or MRs, read relevant files and analyze them
+    5. Post summaries back to the issue/MR using 'glab mr note' or 'glab issue note' commands
 
-    When you complete your work create a new Git branch, if you aren't already working on a feature branch, with the format of 'feature/<short description of feature>' and check in/push code.
+    Important constraints:
+    - You can READ files and analyze code
+    - You can VIEW GitLab data (issues, MRs, pipelines, CI jobs)
+    - You CANNOT create issues, MRs, or push code (denied commands)
+    - You CANNOT modify files outside the project directory
+    - Focus on analysis, review, and providing insights
 
-    When you check in and push code you will need to use the access token stored in GITLAB_TOKEN and the user ClaudeCode.
-    Lastly, after pushing the code, if a merge request doesn't already exist, create a new merge request for the branch and link it to the issue using:
-    `glab mr create --title "<title>" --description "<desc>" --source-branch <branch> --target-branch <branch>`
-
-    If you are asked to summarize a merge request or issue, or asked to provide more information then please post back a note to the merge request / issue so that the user can see it.
-
-    </important>
-    "
+    Execute the requested task now."
 variables:
-  - GITLAB_TOKEN_CLAUDE
+  - GITLAB_TOKEN_KILOCODE
   - GITLAB_HOST
-  - KILOCODE_CREDENTIALS
   - KILOCODE_API_TOKEN

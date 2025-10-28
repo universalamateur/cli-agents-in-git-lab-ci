@@ -1,5 +1,5 @@
 injectGatewayToken: true
-image: node:22-slim
+image: node:25-slim
 commands:
   - echo "Installing claude"
   - npm install --global @anthropic-ai/claude-code

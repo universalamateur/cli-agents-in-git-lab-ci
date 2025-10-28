@@ -1,4 +1,0 @@
-dummy:
-  stage: .pre
-  script:
-    - echo "Manual Deploy job"

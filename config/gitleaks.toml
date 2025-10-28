@@ -1,5 +1,0 @@
-title = "extension of default gitleaks config"
-
-[extend]
-# Extends default packaged path
-path = "/gitleaks.toml"
