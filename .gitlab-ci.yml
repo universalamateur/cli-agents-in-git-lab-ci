@@ -66,7 +66,7 @@ kilocode:auto-fix-vulnerability:
     - git config --global user.name "Kilocode Security Bot"
 
     # Configure glab with GitLab token
-    - echo "${GITLAB_PAT}" | glab auth login --hostname gitlab.com --stdin
+    - echo "${GITLAB_TOKEN_CLAUDE}" | glab auth login --hostname ${GITLAB_HOST:-gitlab.com} --stdin
 
     # Configure Kilocode with secure settings
     - mkdir -p ~/.kilocode/cli
