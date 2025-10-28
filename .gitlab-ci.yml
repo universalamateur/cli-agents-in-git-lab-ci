@@ -43,7 +43,7 @@ include:
 # and uses Kilocode AI to automatically fix critical/high severity vulnerabilities
 kilocode:auto-fix-vulnerability:
   stage: agent
-  image: node:5-alpine
+  image: node:25-alpine
 
   # Note: This job will automatically download gl-sast-report.json artifact
   # from any SAST job in the previous stage (no explicit needs required)
