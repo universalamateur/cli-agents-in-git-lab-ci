@@ -1,0 +1,79 @@
+image: node:22-slim
+commands:
+  - echo "Installing glab"
+  - export GITLAB_TOKEN=$GITLAB_TOKEN_CLAUDE
+  - apt-get update --quiet && apt-get install --yes curl wget gpg git unzip && rm --recursive --force /var/lib/apt/lists/*
+  - curl --silent --show-error --location "https://raw.githubusercontent.com/upciti/wakemeops/main/assets/install_repository" | bash
+  - apt-get install --yes glab
+  - glab auth login --stdin < echo $GITLAB_TOKEN_CLAUDE
+  - echo "Installing kilocode cli client"
+  - npm install -g @kilocode/cli
+  # Configure Kilocode with secure settings
+  - mkdir -p ~/.kilocode/cli
+  - |
+    cat > ~/.kilocode/cli/config.json << 'EOF'
+    {
+        "version": "1.0.0",
+        "mode": "code",
+        "provider": "default",
+        "providers": [{
+          "id": "default",
+          "provider": "kilocode",
+          "kilocodeToken": "${KILOCODE_API_TOKEN}",
+          "kilocodeModel": "x-ai/grok-code-fast-1"
+        }],
+        "autoApproval": {
+          "enabled": true,
+          "read": { "enabled": true, "outside": true },
+          "write": { "enabled": true, "outside": false, "protected": false },
+          "execute": {
+            "enabled": true,
+            "allowed": ["git status", "git diff", "git add", "cat", "grep", "find", "ls", "pwd", "python3", "pip3", "npm", "pytest"],
+            "denied": ["rm -rf", "sudo", "git push", "curl | bash"]
+          },
+          "browser": { "enabled": false },
+          "mcp": { "enabled": false },
+          "mode": { "enabled": true },
+          "subtasks": { "enabled": true },
+          "question": { "enabled": false, "timeout": 60 },
+          "retry": { "enabled": true, "delay": 10 },
+          "todo": { "enabled": true }
+        }
+      }
+      EOF
+  - echo "Configuring git"
+  - git config --global user.email "kilocode-bot@gitlab.com"
+  - git config --global user.name "Kilocode Bot"
+
+  - echo "${GITLAB_PAT}" | glab auth login --hostname gitlab.com --stdin
+
+  - echo "Running KiloCode"
+  - |
+    GOOGLE_GENAI_USE_VERTEXAI=true GOOGLE_APPLICATION_CREDENTIALS=/root/credentials.json gemini --yolo --debug --prompt "
+    You are an AI assistant helping with GitLab operations.
+
+    Context: $AI_FLOW_CONTEXT
+    Task: $AI_FLOW_INPUT
+    Event: $AI_FLOW_EVENT
+
+    Please execute the requested task using the available GitLab tools.
+    Be thorough in your analysis and provide clear explanations.
+
+    <important>
+    Use the glab CLI to access data from GitLab. The glab CLI has already been authenticated. You can run the corresponding commands.
+
+    When you complete your work create a new Git branch, if you aren't already working on a feature branch, with the format of 'feature/<short description of feature>' and check in/push code.
+
+    When you check in and push code you will need to use the access token stored in GITLAB_TOKEN and the user ClaudeCode.
+    Lastly, after pushing the code, if a merge request doesn't already exist, create a new merge request for the branch and link it to the issue using:
+    `glab mr create --title "<title>" --description "<desc>" --source-branch <branch> --target-branch <branch>`
+
+    If you are asked to summarize a merge request or issue, or asked to provide more information then please post back a note to the merge request / issue so that the user can see it.
+
+    </important>
+    "
+variables:
+  - GITLAB_TOKEN_CLAUDE
+  - GITLAB_HOST
+  - KILOCODE_CREDENTIALS
+  - KILOCODE_API_TOKEN
