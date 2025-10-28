@@ -20,7 +20,7 @@ workflow:
 # ==========================================================================
 stages:
   - test
-  - remediation
+  - agent
 
 # ==========================================================================
 # GLOBAL VARIABLES
@@ -28,7 +28,7 @@ stages:
 variables:
   SECURE_LOG_LEVEL: debug
   GIT_DEPTH: "0"
-  GITLAB_ADVANCED_SAST_ENABLED: 'true'
+  GITLAB_ADVANCED_SAST_ENABLED: "true"
 
 # ==========================================================================
 # INCLUDES
@@ -42,32 +42,32 @@ include:
 # This job consumes the gl-sast-report.json artifact from GitLab Advanced SAST
 # and uses Kilocode AI to automatically fix critical/high severity vulnerabilities
 kilocode:auto-fix-vulnerability:
-  stage: remediation
-  image: node:20-alpine
-  
+  stage: agent
+  image: node:5-alpine
+
   # Note: This job will automatically download gl-sast-report.json artifact
   # from any SAST job in the previous stage (no explicit needs required)
-  
+
   before_script:
     # Install system dependencies
     - apk add --no-cache git jq curl bash
-    
+
     # Install Kilocode CLI
     - npm install -g @kilocode/cli
-    
-    # Install glab CLI
-    - |
-      curl -s https://gitlab.com/gitlab-org/cli/-/releases/permalink/latest/downloads/glab_Linux_x86_64.tar.gz | tar -xz -C /tmp
-      mv /tmp/bin/glab /usr/local/bin/
-      chmod +x /usr/local/bin/glab
-    
+
+    - echo "Installing glab"
+    - export GITLAB_TOKEN=$GITLAB_TOKEN_CLAUDE
+    - apt-get update --quiet && apt-get install --yes curl wget gpg git && rm --recursive --force /var/lib/apt/lists/*
+    - curl --silent --show-error --location "https://raw.githubusercontent.com/upciti/wakemeops/main/assets/install_repository" | bash
+    - apt-get install --yes glab
+
     # Configure Git
     - git config --global user.email "kilocode-bot@gitlab.com"
     - git config --global user.name "Kilocode Security Bot"
-    
+
     # Configure glab with GitLab token
     - echo "${GITLAB_PAT}" | glab auth login --hostname gitlab.com --stdin
-    
+
     # Configure Kilocode with secure settings
     - mkdir -p ~/.kilocode/cli
     - |
@@ -101,7 +101,7 @@ kilocode:auto-fix-vulnerability:
         }
       }
       EOF
-  
+
   script:
     # Step 1: Verify SAST report exists
     - |
@@ -110,94 +110,94 @@ kilocode:auto-fix-vulnerability:
         echo "Ensure the SAST job ran successfully and produced gl-sast-report.json"
         exit 1
       fi
-    
+
     # Step 2: Parse and prioritize vulnerabilities
     - |
       echo "📊 Analyzing SAST findings..."
       VULN_COUNT=$(jq '.vulnerabilities | length' gl-sast-report.json)
       echo "Found ${VULN_COUNT} vulnerabilities"
-      
+
       # Extract most critical vulnerability (Critical > High > Medium > Low)
       CRITICAL_VULN=$(jq -r '
         .vulnerabilities 
         | map(select(.severity == "Critical")) 
         | .[0] // empty
       ' gl-sast-report.json)
-      
+
       if [ -z "$CRITICAL_VULN" ] || [ "$CRITICAL_VULN" == "null" ]; then
         CRITICAL_VULN=$(jq -r '.vulnerabilities | map(select(.severity == "High")) | .[0] // empty' gl-sast-report.json)
       fi
-      
+
       if [ -z "$CRITICAL_VULN" ] || [ "$CRITICAL_VULN" == "null" ]; then
         echo "✅ No Critical or High severity vulnerabilities found. Exiting."
         exit 0
       fi
-      
+
       echo "$CRITICAL_VULN" > critical_vulnerability.json
-      
+
       # Extract key details
       VULN_FILE=$(echo "$CRITICAL_VULN" | jq -r '.location.file')
       VULN_LINE=$(echo "$CRITICAL_VULN" | jq -r '.location.start_line')
       VULN_SEVERITY=$(echo "$CRITICAL_VULN" | jq -r '.severity')
       VULN_MESSAGE=$(echo "$CRITICAL_VULN" | jq -r '.message')
       VULN_ID=$(echo "$CRITICAL_VULN" | jq -r '.id')
-      
+
       echo "🔍 Most Critical Vulnerability:"
       echo "   File: ${VULN_FILE}"
       echo "   Line: ${VULN_LINE}"
       echo "   Severity: ${VULN_SEVERITY}"
       echo "   Issue: ${VULN_MESSAGE}"
-    
+
     # Step 3: Create AI remediation prompt
     - |
       cat > kilocode_prompt.txt << EOF
       You are a security expert tasked with fixing a vulnerability found by SAST scanning.
-      
+
       **VULNERABILITY DETAILS:**
       - Severity: ${VULN_SEVERITY}
       - File: ${VULN_FILE}
       - Line: ${VULN_LINE}
       - Issue: ${VULN_MESSAGE}
       - ID: ${VULN_ID}
-      
+
       **YOUR TASK:**
       1. Read and analyze the vulnerable file: ${VULN_FILE}
       2. Understand the security vulnerability at line ${VULN_LINE}
       3. Apply the appropriate security fix following OWASP best practices
       4. Ensure the fix doesn't break existing functionality
       5. Add comments explaining the security improvement
-      
+
       **GUIDELINES:**
       - Use parameterized queries for SQL injection
       - Use proper input validation for injection vulnerabilities
       - Use cryptographically secure random generators
       - Implement proper error handling
       - Follow language-specific security best practices
-      
+
       **IMPORTANT:**
       - Make ONLY the necessary changes to fix this specific vulnerability
       - Do NOT refactor unrelated code
       - Do NOT add new dependencies unless absolutely necessary
       - Test that your fix works if possible
-      
+
       Fix the vulnerability now.
       EOF
-      
+
       echo "📝 Prompt created:"
       cat kilocode_prompt.txt
-    
+
     # Step 4: Run Kilocode AI remediation
     - |
       echo "🤖 Invoking Kilocode AI to fix vulnerability..."
       cd $CI_PROJECT_DIR
-      
+
       # Run Kilocode in autonomous mode with timeout
       if kilocode --auto "$(cat kilocode_prompt.txt)" --timeout 600; then
         echo "✅ Kilocode completed successfully"
       else
         echo "⚠️ Kilocode execution had issues, but continuing to check for changes..."
       fi
-    
+
     # Step 5: Check if changes were made
     - |
       if [ -z "$(git status --porcelain)" ]; then
@@ -205,18 +205,18 @@ kilocode:auto-fix-vulnerability:
         echo "Manual review required for: ${VULN_FILE}:${VULN_LINE}"
         exit 0
       fi
-      
+
       echo "✅ Changes detected! Creating commit..."
       git status
-    
+
     # Step 6: Create security fix branch
     - |
       TIMESTAMP=$(date +%Y%m%d-%H%M%S)
       BRANCH_NAME="security/kilocode-fix-${TIMESTAMP}"
-      
+
       echo "🌿 Creating branch: ${BRANCH_NAME}"
       git checkout -b "${BRANCH_NAME}"
-    
+
     # Step 7: Commit changes
     - |
       git add -A
@@ -230,20 +230,20 @@ kilocode:auto-fix-vulnerability:
 
       This commit was automatically generated by Kilocode AI based on
       SAST findings. Please review the changes carefully before merging.
-      
+
       [skip ci]"
-    
+
     # Step 8: Push branch
     - |
       echo "📤 Pushing branch to GitLab..."
       git push -o ci.skip https://oauth2:${GITLAB_PAT}@gitlab.com/${CI_PROJECT_PATH}.git "${BRANCH_NAME}"
-    
+
     # Step 9: Create Merge Request
     - |
       echo "📋 Creating Merge Request..."
-      
+
       MR_TITLE="🔒 Security Fix: ${VULN_MESSAGE:0:80}"
-      
+
       MR_DESCRIPTION="## 🔒 Automated Security Fix
 
       This MR was automatically created by the Kilocode AI Security Bot to address a security vulnerability detected by SAST scanning.
