@@ -46,35 +46,16 @@ commands:
 
   - echo "Verifying glab authentication"
   - glab repo view
-
-  - echo "Running KiloCode"
   - |
-    kilocode --auto "You are Kilocode AI assisting with GitLab operations.
-
-    GitLab Agent Flow Context:
-    - Event Type: $AI_FLOW_EVENT
-    - User Request: $AI_FLOW_INPUT
-    - Context Data: $AI_FLOW_CONTEXT
-
-    Instructions:
-    You have access to the glab CLI (already authenticated) for GitLab operations.
-    Available glab commands: issue list, issue view, mr list, mr view, mr diff, repo view, api, ci view, ci trace, pipeline list.
-
-    Your task is to:
-    1. Analyze the user request from AI_FLOW_INPUT
-    2. Use glab CLI to gather necessary information from GitLab
-    3. Provide thorough analysis and clear explanations
-    4. When reviewing code or MRs, read relevant files and analyze them
-    5. Post summaries back to the issue/MR using 'glab mr note' or 'glab issue note' commands
-
-    Important constraints:
-    - You can READ files and analyze code
-    - You can VIEW GitLab data (issues, MRs, pipelines, CI jobs)
-    - You CANNOT create issues, MRs, or push code (denied commands)
-    - You CANNOT modify files outside the project directory
-    - Focus on analysis, review, and providing insights
-
-    Execute the requested task now."
+    echo "=== AI Flow Debug Information ==="
+    echo "Context: $AI_FLOW_CONTEXT"
+    echo "Event:   $AI_FLOW_EVENT"
+    echo "Input:   $AI_FLOW_INPUT"
+    echo "================================="
+  - echo "Running KiloCode with timeout protection"
+  - echo "================================="
+  - |
+    timeout 600 kilocode --auto "Task: $AI_FLOW_INPUT. Use glab CLI for GitLab data access. Provide concise analysis."
 variables:
   - GITLAB_TOKEN_KILOCODE
   - GITLAB_HOST
