@@ -2,6 +2,24 @@
 
 [![Pipeline Status](https://gitlab.com/gl-demo-ultimate-fsieverding/cli-agents-in-git-lab-ci/badges/main/pipeline.svg)](https://gitlab.com/gl-demo-ultimate-fsieverding/cli-agents-in-git-lab-ci/-/pipelines)
 
+## 🎥 Demo Video
+
+**Watch the complete walkthrough:** [Kilocode CLI as GitLab Duo Third-Party Agent](https://www.youtube.com/watch?v=aq2yOdkcMDc)
+
+This video demonstrates both integration patterns, comprehensive permission model, timeout optimizations, and production-ready configurations. It extends the official [GitLab Third-Party Agent Documentation](https://docs.gitlab.com/user/duo_agent_platform/agents/third_party/) with real-world implementation patterns.
+
+**Key Topics Covered:**
+
+- ✅ CI/CD Pipeline Integration (automated security analysis)
+- ✅ GitLab Duo Flow Agent (@mention triggers)
+- ✅ Production permission model (53 allowed, 55 denied glab commands)
+- ✅ Timeout optimization strategies (1-2 hours → 5-10 minutes)
+- ✅ Complete authentication and service account setup
+
+**Author**: Falko Sieverding | GitLab Solutions Architect
+
+---
+
 ## Project Goal
 
 This project demonstrates **two distinct POC implementations** of Kilocode CLI as an autonomous agent in GitLab:
@@ -184,7 +202,7 @@ Both implementations showcase Kilocode as a third-party CLI agent that can auton
         "glab release list", "glab release view", "glab release download",
         "glab variable list", "glab variable get",
         "glab version"
-        /* ... 53 commands total - see full list in CLAUDE.md */
+        /* ... 53 commands total */
       ],
       "denied": [
         "rm -rf", "sudo", "curl | bash",
@@ -196,7 +214,7 @@ Both implementations showcase Kilocode as a third-party CLI agent that can auton
         "glab repo create", "glab repo delete", "glab repo fork",
         "glab token create", "glab token revoke", "glab token rotate",
         "glab variable set", "glab variable delete"
-        /* ... 55 commands total - see full list in CLAUDE.md */
+        /* ... 55 commands total */
       ]
     }
   }
@@ -368,18 +386,17 @@ Iterate fast. Prove basics first. Build incrementally.
 
 ```text
 .
-├── .gitlab-ci.yml              # Pipeline configuration
-├── .gitlab/duo/                # GitLab Duo Agent configurations
-│   ├── flows/kilocode.yaml     # Kilocode agent flow (for @kilocode mentions)
-│   ├── flows/claude.yaml       # Claude agent flow
-│   ├── chat-rules.md           # Chat behavior rules
-│   └── mcp.json                # MCP server configuration
-├── README.md                   # This file
-├── CLAUDE.md                   # Internal technical documentation
-├── app.py                      # Demo Flask application
-├── requirements.txt            # Python dependencies
-├── Dockerfile                  # Container configuration
-└── LICENSE                     # Project license
+├── .gitlab-ci.yml                      # Pipeline configuration
+├── .gitlab/duo/                        # GitLab Duo Agent configurations
+│   ├── flows/kilocode.yaml             # Kilocode agent flow (for @kilocode mentions)
+│   ├── flows/claude.yaml               # Claude agent flow
+│   ├── chat-rules.md                   # Chat behavior rules
+│   └── mcp.json                        # MCP server configuration
+├── README.md                           # This file
+├── app.py                              # Demo Flask application
+├── requirements.txt                    # Python dependencies
+├── Dockerfile                          # Container configuration
+└── LICENSE                             # Project license
 ```
 
 ## Debug Information
@@ -405,22 +422,28 @@ The Kilocode job includes extensive debug logging:
 
 ## Links
 
+**Project Resources**:
+
+- **Demo Video**: [Watch on YouTube](https://www.youtube.com/watch?v=aq2yOdkcMDc)
+- **Repository**: [GitLab Project](https://gitlab.com/gl-demo-ultimate-fsieverding/cli-agents-in-git-lab-ci)
 - **Pipeline**: [View Pipelines](https://gitlab.com/gl-demo-ultimate-fsieverding/cli-agents-in-git-lab-ci/-/pipelines)
+- **Reference Documentation**: [THIRD_PARTY_AGENT_REFERENCE.md](THIRD_PARTY_AGENT_REFERENCE.md)
+
+**GitLab Documentation**:
+
+- **Third-Party Agents**: [Official Guide](https://docs.gitlab.com/user/duo_agent_platform/agents/third_party/)
+- **GitLab Duo Agent Platform**: [Platform Overview](https://docs.gitlab.com/user/duo_agent_platform/)
+- **SAST**: [Documentation](https://docs.gitlab.com/ee/user/application_security/sast/)
+- **Dependency Scanning**: [Documentation](https://docs.gitlab.com/ee/user/application_security/dependency_scanning/)
+
+**External Tools**:
+
 - **Kilocode**: [kilocode.ai](https://kilocode.ai)
-- **GitLab SAST**: [SAST Documentation](https://docs.gitlab.com/ee/user/application_security/sast/)
-- **GitLab Dependency Scanning**: [Dependency Scanning Documentation](https://docs.gitlab.com/ee/user/application_security/dependency_scanning/)
+- **glab CLI**: [GitLab CLI Repository](https://gitlab.com/gitlab-org/cli)
 
 ---
 
 **Last Updated**: 2025-11-01
 **Current Iteration**: 1.5 - Dual POC Implementation Complete
-**Status**: Both POCs operational and optimized - Ready for production testing
+**Status**: Both POCs operational and optimized - Production reference implementation with demo video
 **Philosophy**: Iterate fast. Prove basics. Build incrementally. Keep prompts simple.
-
-**Key Achievements**:
-
-- ✅ CI/CD Pipeline POC: Automated security analysis working
-- ✅ Flow Agent POC: On-demand assistance configured
-- ✅ Comprehensive permission model: 53 allowed, 55 denied glab commands
-- ✅ Timeout optimization: From 1-2 hours → 5-10 minutes
-- ✅ Complete documentation: README + CLAUDE.md synchronized
