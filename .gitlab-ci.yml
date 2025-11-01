@@ -55,7 +55,7 @@ semgrep-sast:
 kilocode:analyse-vulnerability:
   stage: agent
   image: node:25-slim
-  timeout: 15 minutes
+  timeout: 45 minutes
 
   # Artifacts from previous stage (test) are automatically downloaded
   # No explicit 'needs' required - GitLab downloads all artifacts by default
@@ -64,47 +64,43 @@ kilocode:analyse-vulnerability:
     # -----------------------------------------------------------------
     # SECTION 1: Debug - Show current directory contents
     # -----------------------------------------------------------------
-    - echo "DEBUG - Listing all files in working directory"
+    - - echo "===[DEBUG] - Listing all files in working directory"
     - ls -la
     - echo ""
-    - echo "DEBUG - Checking for security report artifacts"
+    - echo "===[DEBUG] - Checking for security report artifacts"
     - ls -la gl-*.json || echo "No gl-*.json files found"
     - echo ""
-
     # -----------------------------------------------------------------
     # SECTION 2: Install system dependencies (Debian-based)
     # -----------------------------------------------------------------
-    - echo "Installing system dependencies (git, jq, curl, bash, wget, gpg)"
-    - apt-get update -qq && apt-get install -y git jq curl bash wget gpg
-
+    - echo "===[DEBUG] Installing system dependencies (git, jq, curl, bash, wget, gpg)"
+    - apt-get update --quiet && apt-get install --yes git jq curl wget gpg && rm --recursive --force /var/lib/apt/lists/*
     # -----------------------------------------------------------------
     # SECTION 3: Install Kilocode CLI via npm
     # -----------------------------------------------------------------
-    - echo "Installing Kilocode CLI globally"
+    - echo "===[DEBUG] Installing Kilocode CLI globally"
     - npm install -g @kilocode/cli
-
     # -----------------------------------------------------------------
     # SECTION 4: Install glab CLI via wakemeops repository
     # -----------------------------------------------------------------
-    - echo "Installing glab CLI"
-    - curl -sL "https://raw.githubusercontent.com/upciti/wakemeops/main/assets/install_repository" | bash
-    - apt-get install -y glab
-
+    - echo "===[DEBUG] Installing glab CLI"
+    - curl --silent --show-error --location "https://raw.githubusercontent.com/upciti/wakemeops/main/assets/install_repository" | bash
+    - apt-get install --yes glab
     # -----------------------------------------------------------------
     # SECTION 5: Configure Git identity for Kilocode operations
     # -----------------------------------------------------------------
     - git config --global user.email "kilocode-bot@gitlab.com"
     - git config --global user.name "Kilocode Security Bot"
-
     # -----------------------------------------------------------------
     # SECTION 6: Authenticate glab with GitLab
     # -----------------------------------------------------------------
     # Uses GITLAB_TOKEN_CLAUDE CI variable for authentication
     # Falls back to gitlab.com if GITLAB_HOST is not set
     - echo "${GITLAB_TOKEN_CLAUDE}" | glab auth login --hostname ${GITLAB_HOST:-gitlab.com} --stdin
-    - echo "DEBUG - Verifying glab authentication by viewing repository"
+    - echo "===[DEBUG] - Verifying glab authentication ==="
+    - glab auth status
+    - echo "===[DEBUG] - Verifying glab authentication by viewing repository"
     - glab repo view
-
     # -----------------------------------------------------------------
     # SECTION 7: Configure Kilocode CLI with API token and settings
     # -----------------------------------------------------------------
@@ -125,12 +121,12 @@ kilocode:analyse-vulnerability:
         }],
         "autoApproval": {
           "enabled": true,
-          "read": { "enabled": true, "outside": false },
+          "read": { "enabled": true, "outside": true },
           "write": { "enabled": true, "outside": false, "protected": false },
           "execute": {
             "enabled": true,
-            "allowed": ["git status", "git diff", "git add", "cat", "grep", "find", "ls", "pwd", "python3", "pip3", "npm", "pytest"],
-            "denied": ["rm -rf", "sudo", "git push", "curl | bash"]
+            "allowed": ["cat", "grep", "find", "ls", "pwd", "git status", "git diff", "git log", "git add", "python3", "pip3", "npm", "pytest", "glab api", "glab auth status", "glab ci list", "glab ci get", "glab ci status", "glab ci view", "glab ci trace", "glab ci lint", "glab ci run", "glab cluster agent list", "glab cluster agent get", "glab incident list", "glab incident view", "glab incident note", "glab issue list", "glab issue view", "glab issue board", "glab issue note", "glab iteration list", "glab job artifact", "glab label list", "glab mr list", "glab mr view", "glab mr diff", "glab mr issues", "glab mr approvers", "glab mr note", "glab release list", "glab release view", "glab release download", "glab repo view", "glab repo list", "glab repo contributors", "glab repo search", "glab schedule list", "glab user events", "glab variable list", "glab variable get", "glab version"],
+            "denied": ["rm -rf", "sudo", "curl | bash", "git push", "git commit", "git reset --hard", "glab auth login", "glab auth logout", "glab auth configure-docker", "glab ci delete", "glab ci cancel", "glab config set", "glab config edit", "glab deploy-key add", "glab deploy-key delete", "glab incident close", "glab incident reopen", "glab issue create", "glab issue close", "glab issue delete", "glab issue reopen", "glab issue update", "glab label create", "glab label delete", "glab mr create", "glab mr close", "glab mr delete", "glab mr merge", "glab mr approve", "glab mr rebase", "glab mr update", "glab release create", "glab release delete", "glab release upload", "glab repo create", "glab repo delete", "glab repo fork", "glab repo transfer", "glab repo update", "glab schedule create", "glab schedule delete", "glab schedule run", "glab schedule update", "glab snippet create", "glab ssh-key add", "glab ssh-key delete", "glab token create", "glab token revoke", "glab token rotate", "glab variable set", "glab variable delete", "glab variable update"]
           },
           "browser": { "enabled": false },
           "mcp": { "enabled": false },
@@ -142,7 +138,7 @@ kilocode:analyse-vulnerability:
         }
       }
       EOF
-    - echo "DEBUG - Kilocode configuration written to ~/.kilocode/cli/config.json"
+    - echo "===[DEBUG] - Kilocode configuration written to ~/.kilocode/cli/config.json"
 
   script:
     # -----------------------------------------------------------------
@@ -187,24 +183,17 @@ kilocode:analyse-vulnerability:
         echo "ERROR: No security reports found to analyze"
         exit 1
       fi
-
     # -----------------------------------------------------------------
     # SECTION 9: Invoke Kilocode to analyze security findings
     # -----------------------------------------------------------------
-    # OPTIMIZATION: Simplified prompt and added timeout
-    # - Prompt reduced from complex analysis to simple summary task
-    # - timeout 600 (10 minutes) prevents long-running AI processing
-    # - Job-level timeout: 15 minutes (allows 5 min for setup)
-    # - Previous issue: Complex prompt caused 1-hour timeout
     - echo "=== INVOKING KILOCODE AI ANALYSIS ==="
     - echo ""
     - |
       timeout 600 kilocode --auto "Read gl-sast-report.json, count the vulnerabilities by severity, and write a simple HTML summary to KiloCode_report.html."
   artifacts:
-      expose_as: KiloCode_report
-      paths: ["KiloCode_report.html"]
+    expose_as: KiloCode_report
+    paths: ["KiloCode_report.html"]
   rules:
     - if: $CI_COMMIT_REF_PROTECTED == "true"
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
-
   allow_failure: true

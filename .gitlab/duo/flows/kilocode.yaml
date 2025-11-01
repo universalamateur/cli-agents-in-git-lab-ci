@@ -1,13 +1,13 @@
 image: node:25-slim
 commands:
-  - echo "Installing glab"
+  - echo "===[DEBUG] Installing glab"
   - export GITLAB_TOKEN=$GITLAB_TOKEN_KILOCODE
   - apt-get update --quiet && apt-get install --yes curl wget gpg git && rm --recursive --force /var/lib/apt/lists/*
   - curl --silent --show-error --location "https://raw.githubusercontent.com/upciti/wakemeops/main/assets/install_repository" | bash
   - apt-get install --yes glab
-  - echo "Installing kilocode cli client"
+  - echo "===[DEBUG] Installing kilocode cli client"
   - npm install -g @kilocode/cli
-  # Configure Kilocode with secure settings
+  - echo "===[DEBUG] Configuting kilocode cli client"
   - mkdir -p ~/.kilocode/cli
   - |
     cat > ~/.kilocode/cli/config.json << EOF
@@ -27,8 +27,8 @@ commands:
         "write": { "enabled": true, "outside": false, "protected": false },
         "execute": {
           "enabled": true,
-          "allowed": ["git status", "git diff", "git add", "cat", "grep", "find", "ls", "pwd", "python3", "pip3", "npm", "pytest", "glab issue list", "glab issue view", "glab mr list", "glab mr view", "glab mr diff", "glab mr note", "glab repo view", "glab api", "glab ci view", "glab ci trace", "glab pipeline list"],
-          "denied": ["rm -rf", "sudo", "git push", "curl | bash", "glab issue create", "glab issue close", "glab mr create", "glab mr merge", "glab mr close"]
+          "allowed": ["cat", "grep", "find", "ls", "pwd", "git status", "git diff", "git log", "git add", "python3", "pip3", "npm", "pytest", "glab api", "glab auth status", "glab ci list", "glab ci get", "glab ci status", "glab ci view", "glab ci trace", "glab ci lint", "glab ci run", "glab cluster agent list", "glab cluster agent get", "glab incident list", "glab incident view", "glab incident note", "glab issue list", "glab issue view", "glab issue board", "glab issue note", "glab iteration list", "glab job artifact", "glab label list", "glab mr list", "glab mr view", "glab mr diff", "glab mr issues", "glab mr approvers", "glab mr note", "glab release list", "glab release view", "glab release download", "glab repo view", "glab repo list", "glab repo contributors", "glab repo search", "glab schedule list", "glab user events", "glab variable list", "glab variable get", "glab version"],
+          "denied": ["rm -rf", "sudo", "curl | bash", "git push", "git commit", "git reset --hard", "glab auth login", "glab auth logout", "glab auth configure-docker", "glab ci delete", "glab ci cancel", "glab config set", "glab config edit", "glab deploy-key add", "glab deploy-key delete", "glab incident close", "glab incident reopen", "glab issue create", "glab issue close", "glab issue delete", "glab issue reopen", "glab issue update", "glab label create", "glab label delete", "glab mr create", "glab mr close", "glab mr delete", "glab mr merge", "glab mr approve", "glab mr rebase", "glab mr update", "glab release create", "glab release delete", "glab release upload", "glab repo create", "glab repo delete", "glab repo fork", "glab repo transfer", "glab repo update", "glab schedule create", "glab schedule delete", "glab schedule run", "glab schedule update", "glab snippet create", "glab ssh-key add", "glab ssh-key delete", "glab token create", "glab token revoke", "glab token rotate", "glab variable set", "glab variable delete", "glab variable update"]
         },
         "browser": { "enabled": false },
         "mcp": { "enabled": false },
@@ -40,22 +40,44 @@ commands:
       }
     }
     EOF
-  - echo "Configuring git"
+  - "===[DEBUG] Configuring git"
   - git config --global user.email "kilocode-bot@gitlab.com"
   - git config --global user.name "Kilocode Bot"
 
-  - echo "Verifying glab authentication"
-  - glab repo view
+  - echo "===[DEBUG] Verifying glab authentication ==="
+  - glab auth status
+  - echo "================================="
   - |
-    echo "=== AI Flow Debug Information ==="
+    echo "===[DEBUG] AI Flow Debug Information ==="
+    echo "###############################"
+    echo "== AI Flow Execution Context =="
     echo "Context: $AI_FLOW_CONTEXT"
+    echo "================================="
+    echo "== AI Flow Execution Event =="
     echo "Event:   $AI_FLOW_EVENT"
+    echo "================================="
+    echo "== AI Flow Execution Input =="
     echo "Input:   $AI_FLOW_INPUT"
     echo "================================="
   - echo "Running KiloCode with timeout protection"
   - echo "================================="
   - |
-    timeout 600 kilocode --auto "Task: $AI_FLOW_INPUT. Use glab CLI for GitLab data access. Provide concise analysis."
+    timeout 600 kilocode --auto "
+    You are an AI assistant helping with GitLab operations.
+
+    Context: $AI_FLOW_CONTEXT
+    Task: $AI_FLOW_INPUT
+    Event: $AI_FLOW_EVENT
+
+    Please execute the requested task using the available GitLab tools.
+    Be thorough in your analysis and provide clear explanations.
+
+    <important>
+    Please use the glab CLI to access data from GitLab. The glab CLI has already been authenticated. You can run the corresponding commands.
+
+    If you are asked to summarise an MR or issue or asked to provide more information then please post back a note to the MR/Issue so that the user can see it.
+    </important>
+    "
 variables:
   - GITLAB_TOKEN_KILOCODE
   - GITLAB_HOST
