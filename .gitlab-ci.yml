@@ -74,7 +74,7 @@ kilocode:analyse-vulnerability:
     # SECTION 2: Install system dependencies (Debian-based)
     # -----------------------------------------------------------------
     - echo "===[DEBUG] Installing system dependencies (git, jq, curl, bash, wget, gpg)"
-    - apt-get update --quiet && apt-get install --yes git jq curl wget gpg && rm --recursive --force /var/lib/apt/lists/*
+    - apt-get update --quiet && apt-get install --yes git jq curl bash wget gpg && rm --recursive --force /var/lib/apt/lists/*
     # -----------------------------------------------------------------
     # SECTION 3: Install Kilocode CLI via npm
     # -----------------------------------------------------------------
@@ -147,39 +147,9 @@ kilocode:analyse-vulnerability:
     - echo "=== SECURITY REPORT VERIFICATION ==="
     - echo ""
 
-    # Check for SAST report
-    - |
-      if [ -f gl-sast-report.json ]; then
-        echo "FOUND: gl-sast-report.json"
-        SAST_VULN_COUNT=$(jq '.vulnerabilities | length' gl-sast-report.json)
-        echo "  - Vulnerability count: ${SAST_VULN_COUNT}"
-        echo "  - File size: $(wc -c < gl-sast-report.json) bytes"
-        echo "  - First 500 characters:"
-        head -c 500 gl-sast-report.json
-        echo ""
-        echo ""
-      else
-        echo "NOT FOUND: gl-sast-report.json"
-      fi
-
-    # Check for Dependency Scanning report
-    - |
-      if [ -f gl-dependency-scanning-report.json ]; then
-        echo "FOUND: gl-dependency-scanning-report.json"
-        DEP_VULN_COUNT=$(jq '.vulnerabilities | length' gl-dependency-scanning-report.json)
-        echo "  - Vulnerability count: ${DEP_VULN_COUNT}"
-        echo "  - File size: $(wc -c < gl-dependency-scanning-report.json) bytes"
-        echo "  - First 500 characters:"
-        head -c 500 gl-dependency-scanning-report.json
-        echo ""
-        echo ""
-      else
-        echo "NOT FOUND: gl-dependency-scanning-report.json"
-      fi
-
     # Check if we have any reports to analyze
     - |
-      if [ ! -f gl-sast-report.json ] && [ ! -f gl-dependency-scanning-report.json ]; then
+      if [ ! -f gl-sast-report.json ] && [ ! -f gl-sbom-pypi-pip.cdx.json ]; then
         echo "ERROR: No security reports found to analyze"
         exit 1
       fi
@@ -189,7 +159,7 @@ kilocode:analyse-vulnerability:
     - echo "=== INVOKING KILOCODE AI ANALYSIS ==="
     - echo ""
     - |
-      timeout 600 kilocode --auto "Read gl-sast-report.json, count the vulnerabilities by severity, and write a simple HTML summary to KiloCode_report.html."
+      timeout 600 kilocode --auto "Read gl-sast-report.json and the gl-dependency-scanning-report.json, count the vulnerabilities by severity, and write a simple HTML summary to KiloCode_report.html."
   artifacts:
     expose_as: KiloCode_report
     paths: ["KiloCode_report.html"]
