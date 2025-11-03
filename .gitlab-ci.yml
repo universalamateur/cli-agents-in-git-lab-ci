@@ -162,7 +162,7 @@ kilocode:analyse-vulnerability:
     - echo "=== INVOKING KILOCODE AI ANALYSIS ==="
     - echo ""
     - |
-      timeout 600 kilocode --auto "Parse gl-sast-report.json and gl-dependency-scanning-report.json, create KiloCode_report.html with vulnerability counts by severity (Critical/High/Medium/Low/Info/Unknown), and generate separate text files for each Critical vulnerability with name, description, location, and remediation."
+      timeout 600 kilocode --auto "Parse gl-sast-report.json and gl-dependency-scanning-report.json, create KiloCode_report.html with vulnerability counts by severity (Critical/High/Medium/Low/Info/Unknown), and generate separate text files for each Critical and High vulnerability with name, description, location, and remediation."
   artifacts:
     paths:
       - "KiloCode_report.html"
@@ -278,7 +278,7 @@ file-orchestrator:
           - echo "===[PARSING] Processing file: \$TARGET_FILE"
           - echo ""
           - echo "=== FILE INFORMATION ==="
-          - ls -lh "\$TARGET_FILE" || echo "File not found: \$TARGET_FILE"
+          - ls -lh "\$TARGET_FILE" || echo "File not found:\$TARGET_FILE"
           - file "\$TARGET_FILE" || echo "Cannot determine file type"
           - echo ""
           - echo "=== FILE CONTENT PREVIEW (first 50 lines) ==="
@@ -289,20 +289,9 @@ file-orchestrator:
           - wc -w "\$TARGET_FILE" 2>/dev/null || echo "Cannot count words"
           - wc -c "\$TARGET_FILE" 2>/dev/null || echo "Cannot count characters"
           - echo ""
-          - |
-            if [[ "\$TARGET_FILE" == *.html ]]; then
-              echo "=== HTML ANALYSIS ==="
-              echo "HTML tags found:"
-              grep -o '<[^>]*>' "\$TARGET_FILE" | sort | uniq -c | head -20 || echo "Cannot analyze HTML tags"
-              echo ""
-              echo "Title:"
-              grep -o '<title[^>]*>.*</title>' "\$TARGET_FILE" || echo "No title found"
-            elif [[ "\$TARGET_FILE" == *.txt ]]; then
-              echo "=== TEXT FILE FULL CONTENT ==="
-              cat "\$TARGET_FILE" || echo "Cannot read file"
-            fi
+          - if [ -f "\$TARGET_FILE" ]; then case "\$TARGET_FILE" in *.html) echo "=== HTML ANALYSIS ==="; echo "HTML tags found:"; grep -o '<[^>]*>' "\$TARGET_FILE" | sort | uniq -c | head -20 || echo "Cannot analyze HTML tags"; echo ""; echo "Title:"; grep -o '<title[^>]*>.*</title>' "\$TARGET_FILE" || echo "No title found" ;; *.txt) echo "=== TEXT FILE FULL CONTENT ==="; cat "\$TARGET_FILE" || echo "Cannot read file" ;; *) echo "=== FULL FILE CONTENT ==="; cat "\$TARGET_FILE" 2>/dev/null || echo "Binary or unreadable file" ;; esac; fi
           - echo ""
-          - echo "===[PARSING COMPLETE] File: \$TARGET_FILE processed successfully"
+          - echo "===[PARSING COMPLETE] File:\$TARGET_FILE processed successfully"
         allow_failure: true
 
       JOB_EOF
