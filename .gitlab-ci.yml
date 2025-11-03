@@ -162,7 +162,7 @@ kilocode:analyse-vulnerability:
     - echo "=== INVOKING KILOCODE AI ANALYSIS ==="
     - echo ""
     - |
-      timeout 600 kilocode --auto "Parse gl-sast-report.json and gl-dependency-scanning-report.json, create KiloCode_report.html with vulnerability counts by severity (Critical/High/Medium/Low/Info/Unknown), and generate separate text files for each Critical and High vulnerability with name, description, location, and remediation."
+      timeout 890 kilocode --auto "Follow the Keep it simple, stupid (KISS) paradigm, do not create new tools, use what is available. Parse gl-sast-report.json and gl-dependency-scanning-report.json, create KiloCode_report.html with vulnerability counts by severity (Critical/High/Medium/Low/Info/Unknown), and generate separate text files for each Critical and High vulnerability with name, description, location, and remediation."
   artifacts:
     paths:
       - "KiloCode_report.html"
@@ -184,6 +184,7 @@ file-processor:
       artifacts: true
   script:
     - echo "=== Files from Kilocode Analysis ==="
+    - la -la
     - ls -lh *.html *.txt 2>/dev/null || echo "No files found"
     - echo ""
     - |
