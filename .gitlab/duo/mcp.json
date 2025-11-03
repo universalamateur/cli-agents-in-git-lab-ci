@@ -1,50 +1,9 @@
 {
   "mcpServers": {
-    "Jira": {
-      "type": "sse",
-      "url": "https://mcp.atlassian.com/v1/sse",
-      "approvedTools": [
-        "atlassianUserInfo",
-        "getAccessibleAtlassianResources",
-        "getConfluenceSpaces",
-        "getJiraProjectIssueTypesMetadata",
-        "getTransitionsForJiraIssue",
-        "lookupJiraAccountId",
-        "getVisibleJiraProjects",
-        "getJiraIssue",
-        "searchJiraIssuesUsingJql",
-        "getJiraIssueRemoteIssueLinks",
-        "getJiraProjectIssueTypesMetadata",
-        "getConfluencePage",
-        "getPagesInConfluenceSpace",
-        "getConfluencePageFooterComments",
-        "getConfluencePageInlineComments",
-        "getConfluencePageDescendants",
-        "searchConfluenceUsingCql",
-        "search"
-      ]
-    },
     "knowledge-graph": {
-      "type": "sse",
-      "url": "http://localhost:27495/mcp/sse",
+      "type": "http",
+      "url": "http://localhost:27495/mcp",
       "approvedTools": true
-    },
-    "sonarqube": {
-      "command": "docker",
-      "args": [
-        "run",
-        "-i",
-        "--rm",
-        "-e",
-        "SONARQUBE_TOKEN",
-        "-e",
-        "SONARQUBE_ORG",
-        "mcp/sonarqube"
-      ],
-      "env": {
-        "SONARQUBE_TOKEN": "",
-        "SONARQUBE_ORG": "devsecops-demo-1"
-      }
     }
   }
 }

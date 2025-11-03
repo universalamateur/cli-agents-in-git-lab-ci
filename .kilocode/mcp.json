@@ -1,15 +1,25 @@
 {
     "mcpServers": {
-        "GitLab-Unofficial": {
-            "command": "/opt/homebrew/bin/gitlab-mcp"
-        },
-        "knowledge-graph": {
-            "type": "sse",
-            "url": "http://localhost:27495/mcp/sse"
-        },
-        "context7": {
-            "type": "sse",
-            "url": "https://mcp.context7.com/mcp"
-        }
+      "GitLab-official": {
+        "command": "mcp-remote",
+        "args": ["https://gitlab.com/api/v4/mcp"],
+        "alwaysAllow": [],
+        "disabled": false
+    },
+    "knowledge-graph": {
+        "type": "streamable-http",
+			"url": "http://localhost:27495/mcp/",
+			"alwaysAllow": [
+                "list_projects",
+                "import_usage",
+                "read_definitions",
+                "index_project",
+                "repo_map",
+                "search_codebase_definitions",
+                "get_definition",
+                "get_references"
+            ],
+			"disabled": false
     }
+  }
 }
