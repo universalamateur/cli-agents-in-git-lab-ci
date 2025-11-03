@@ -150,7 +150,7 @@ kilocode:analyse-vulnerability:
 
     # Check if we have any reports to analyze
     - |
-      if [ ! -f gl-sast-report.json ] && [ ! -f gl-sbom-pypi-pip.cdx.json ]; then
+      if [ ! -f gl-sast-report.json ] && [ ! -f gl-dependency-scanning-report.json ]; then
         echo "ERROR: No security reports found to analyze"
         exit 1
       fi
@@ -271,7 +271,7 @@ file-orchestrator:
         image: alpine:latest
         timeout: 10 minutes
         needs:
-          - pipeline: \$PARENT_PIPELINE_ID
+          - pipeline: ${CI_PIPELINE_ID}
             job: kilocode:analyse-vulnerability
         variables:
           TARGET_FILE: "${CLEAN_FILE}"
@@ -335,8 +335,6 @@ trigger-file-parsing:
       - artifact: dynamic-file-parser.yml
         job: file-orchestrator
     strategy: depend
-  variables:
-    PARENT_PIPELINE_ID: $CI_PIPELINE_ID
   rules:
     - if: $CI_COMMIT_REF_PROTECTED == "true"
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
