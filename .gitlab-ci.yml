@@ -270,6 +270,9 @@ file-orchestrator:
         stage: parse
         image: alpine:latest
         timeout: 10 minutes
+        needs:
+          - pipeline: \$PARENT_PIPELINE_ID
+            job: kilocode:analyse-vulnerability
         variables:
           TARGET_FILE: "${CLEAN_FILE}"
         before_script:
@@ -332,6 +335,8 @@ trigger-file-parsing:
       - artifact: dynamic-file-parser.yml
         job: file-orchestrator
     strategy: depend
+  variables:
+    PARENT_PIPELINE_ID: $CI_PIPELINE_ID
   rules:
     - if: $CI_COMMIT_REF_PROTECTED == "true"
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
