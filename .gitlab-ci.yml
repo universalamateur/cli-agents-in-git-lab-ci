@@ -51,7 +51,7 @@ semgrep-sast:
 # ==========================================================================
 # This job analyzes security findings from:
 # - gl-sast-report.json (GitLab Advanced SAST)
-# - gl-dependency-scanning-report.json (Dependency Scanner)
+# - gl-sbom-pypi-pip.cdx.json (Dependency Scanner)
 # It uses Kilocode AI in autonomous mode to read and summarize findings
 kilocode:analyse-vulnerability:
   stage: agent
@@ -150,7 +150,7 @@ kilocode:analyse-vulnerability:
 
     # Check if we have any reports to analyze
     - |
-      if [ ! -f gl-sast-report.json ] && [ ! -f gl-dependency-scanning-report.json ]; then
+      if [ ! -f gl-sast-report.json ] && [ ! -f gl-sbom-pypi-pip.cdx.json ]; then
         echo "ERROR: No security reports found to analyze"
         exit 1
       fi
@@ -162,7 +162,7 @@ kilocode:analyse-vulnerability:
     - echo "=== INVOKING KILOCODE AI ANALYSIS ==="
     - echo ""
     - |
-      timeout 890 kilocode --auto "Follow the Keep it simple, stupid (KISS) paradigm, do not create new tools, use what is available. Parse gl-sast-report.json and gl-dependency-scanning-report.json, create KiloCode_report.html with vulnerability counts by severity (Critical/High/Medium/Low/Info/Unknown), and generate separate text files for each Critical and High vulnerability with name, description, location, and remediation."
+      timeout 890 kilocode --auto "Follow the Keep it simple, stupid (KISS) paradigm, do not create new tools, use what is available. Parse gl-sast-report.json and gl-sbom-pypi-pip.cdx.json, create KiloCode_report.html with vulnerability counts by severity (Critical/High/Medium/Low/Info/Unknown), and generate separate text files for each Critical and High vulnerability with name, description, location, and remediation."
   artifacts:
     paths:
       - "KiloCode_report.html"
