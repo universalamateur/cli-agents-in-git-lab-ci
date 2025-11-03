@@ -184,7 +184,7 @@ file-processor:
       artifacts: true
   script:
     - echo "=== Files from Kilocode Analysis ==="
-    - la -la
+    - ls -la
     - ls -lh *.html *.txt 2>/dev/null || echo "No files found"
     - echo ""
     - |
