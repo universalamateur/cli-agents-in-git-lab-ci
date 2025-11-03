@@ -140,8 +140,8 @@ kilocode:analyse-vulnerability:
       }
       EOF
     - echo "===[DEBUG] - Kilocode configuration written to ~/.kilocode/cli/config.json"
-    - kilocode /teams select gitlab
-    - echo "===[DEBUG] - Selected 'gitlab' team"
+    #- echo "===[DEBUG] - Selected 'gitlab' team"
+    #- kilocode --auto "/teams select gitlab"
     # -----------------------------------------------------------------
     # SECTION 8: Verify and debug security report artifacts
     # -----------------------------------------------------------------
