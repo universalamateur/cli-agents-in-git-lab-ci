@@ -22,6 +22,7 @@ stages:
   - test
   - agent
   - orchestrate
+  - trigger
 
 # ==========================================================================
 # GLOBAL VARIABLES
@@ -194,6 +195,59 @@ file-processor:
         cat "$file"
         echo ""
       done
+  rules:
+    - if: $CI_COMMIT_REF_PROTECTED == "true"
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+  allow_failure: true
+
+# ==========================================================================
+# VULNERABILITY DISCOVERY - GENERATE CHILD PIPELINE
+# ==========================================================================
+vuln-discovery:
+  stage: orchestrate
+  image: alpine:latest
+  needs:
+    - job: kilocode:analyse-vulnerability
+      artifacts: true
+  before_script:
+    - apk add --no-cache bash jq
+  script:
+    - echo "=== Discovering Vulnerability Files ==="
+    - |
+      HIGH_FILES=$(find . -maxdepth 1 -name "High_*.txt" -type f 2>/dev/null | sed 's|^\./||' || echo "")
+      CRITICAL_FILES=$(find . -maxdepth 1 -name "Critical_*.txt" -type f 2>/dev/null | sed 's|^\./||' || echo "")
+      ALL_VULN_FILES=$(printf "%s\n%s" "$HIGH_FILES" "$CRITICAL_FILES" | grep -v '^$')
+      FILE_COUNT=$(echo "$ALL_VULN_FILES" | grep -c . || echo "0")
+
+      echo "Found $FILE_COUNT vulnerability files"
+      if [ "$FILE_COUNT" -gt 0 ]; then
+        echo "$ALL_VULN_FILES"
+      fi
+    - echo "Creating minimal child pipeline for testing"
+    - 'echo "stages: []" > child-pipeline.yml'
+    - cat child-pipeline.yml
+  artifacts:
+    paths:
+      - child-pipeline.yml
+    expire_in: 1 week
+  rules:
+    - if: $CI_COMMIT_REF_PROTECTED == "true"
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+  allow_failure: true
+
+# ==========================================================================
+# TRIGGER CHILD PIPELINE
+# ==========================================================================
+trigger-vuln-processing:
+  stage: trigger
+  needs:
+    - job: vuln-discovery
+      artifacts: true
+  trigger:
+    include:
+      - artifact: child-pipeline.yml
+        job: vuln-discovery
+    strategy: depend
   rules:
     - if: $CI_COMMIT_REF_PROTECTED == "true"
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
