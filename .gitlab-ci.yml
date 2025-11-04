@@ -214,14 +214,15 @@ vuln-discovery:
   script:
     - echo "=== Discovering Vulnerability Files ==="
     - |
-      HIGH_FILES=$(find . -maxdepth 1 -name "High_*.txt" -type f 2>/dev/null | sed 's|^\./||' || echo "")
-      CRITICAL_FILES=$(find . -maxdepth 1 -name "Critical_*.txt" -type f 2>/dev/null | sed 's|^\./||' || echo "")
-      ALL_VULN_FILES=$(printf "%s\n%s" "$HIGH_FILES" "$CRITICAL_FILES" | grep -v '^$' || true)
+      # Find all .txt files except requirements.txt (which is the Python dependencies file)
+      ALL_VULN_FILES=$(find . -maxdepth 1 -name "*.txt" -type f ! -name "requirements.txt" 2>/dev/null | sed 's|^\./||' | sort || true)
       FILE_COUNT=$(echo "$ALL_VULN_FILES" | grep -c . || echo "0")
 
-      echo "Found $FILE_COUNT vulnerability files"
+      echo "Found $FILE_COUNT vulnerability files:"
       if [ "$FILE_COUNT" -gt 0 ]; then
         echo "$ALL_VULN_FILES"
+      else
+        echo "(none)"
       fi
     - echo "Creating minimal child pipeline for testing"
     - 'echo "stages: []" > child-pipeline.yml'
