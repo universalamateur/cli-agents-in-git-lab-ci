@@ -216,7 +216,7 @@ vuln-discovery:
     - |
       HIGH_FILES=$(find . -maxdepth 1 -name "High_*.txt" -type f 2>/dev/null | sed 's|^\./||' || echo "")
       CRITICAL_FILES=$(find . -maxdepth 1 -name "Critical_*.txt" -type f 2>/dev/null | sed 's|^\./||' || echo "")
-      ALL_VULN_FILES=$(printf "%s\n%s" "$HIGH_FILES" "$CRITICAL_FILES" | grep -v '^$')
+      ALL_VULN_FILES=$(printf "%s\n%s" "$HIGH_FILES" "$CRITICAL_FILES" | grep -v '^$' || true)
       FILE_COUNT=$(echo "$ALL_VULN_FILES" | grep -c . || echo "0")
 
       echo "Found $FILE_COUNT vulnerability files"
