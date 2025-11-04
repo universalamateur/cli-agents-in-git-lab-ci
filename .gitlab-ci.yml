@@ -224,8 +224,19 @@ vuln-discovery:
       else
         echo "(none)"
       fi
-    - echo "Creating minimal child pipeline for testing"
-    - 'echo "stages: []" > child-pipeline.yml'
+    - echo "Creating child pipeline with test job"
+    - |
+      cat > child-pipeline.yml << 'EOF'
+      stages:
+        - test
+
+      test-job:
+        stage: test
+        image: alpine:latest
+        script:
+          - echo "Child pipeline is working!"
+          - echo "Found vulnerability files to process"
+      EOF
     - cat child-pipeline.yml
   artifacts:
     paths:
