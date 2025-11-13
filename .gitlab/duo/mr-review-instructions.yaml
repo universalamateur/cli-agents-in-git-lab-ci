@@ -1,0 +1,10 @@
+instructions:
+  - name: All Files Except Tests
+    fileFilters:
+      - "!**/*.test.*"   # Exclude all test files
+      - "!**/*.spec.*"   # Exclude all spec files
+      - "!test/**/*"     # Exclude test directories
+      - "!spec/**/*"     # Exclude spec directories
+    instructions: |
+      1. Start every Code Review Comment with "Hello my Captain,"
+      2. Ensure proper error handling
