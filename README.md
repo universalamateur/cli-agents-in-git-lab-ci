@@ -1,5 +1,9 @@
 # CLI Agents in GitLab CI/CD - POC
 
+![Project logo](./logo.png)
+
+[Lead repository on GitLab](https://gitlab.com/universalamateur1/cli-agents-in-git-lab-ci)
+
 [![Pipeline Status](https://gitlab.com/gl-demo-ultimate-fsieverding/cli-agents-in-git-lab-ci/badges/main/pipeline.svg)](https://gitlab.com/gl-demo-ultimate-fsieverding/cli-agents-in-git-lab-ci/-/pipelines)
 
 ## 🎥 Demo Video
